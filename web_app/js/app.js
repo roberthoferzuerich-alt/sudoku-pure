@@ -229,6 +229,7 @@
     let mult = 1.0;
     if (g.difficulty === 'Mittel') mult = 1.5;
     if (g.difficulty === 'Schwer') mult = 2.5;
+    if (g.difficulty === 'Experte') mult = 3.5;
     if (g.mode === 'multi') mult *= 1 + g.overlaps * 0.15;
 
     const timeBonus = Math.max(0, Math.min(500, 1000 - Math.floor(AppState.secondsElapsed / 2)));

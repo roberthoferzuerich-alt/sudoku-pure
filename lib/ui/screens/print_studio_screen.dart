@@ -50,9 +50,9 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
     setState(() => _isPrinting = true);
     try {
       final puzzles = <MultiSudokuGame>[];
-      const diffs = ['Einfach', 'Mittel', 'Schwer'];
+      const diffs = ['Einfach', 'Mittel', 'Schwer', 'Experte'];
       for (int i = 0; i < _count; i++) {
-        final diff = _difficulty == 'Gemischt' ? diffs[i % 3] : _difficulty;
+        final diff = _difficulty == 'Gemischt' ? diffs[i % 4] : _difficulty;
         puzzles.add(
           _engine.generateMultiSudoku(
             overlaps: _source == 'classic' ? 0 : _overlaps,
@@ -184,6 +184,7 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
                 DropdownMenuItem(value: 'Einfach', child: Text('Einfach')),
                 DropdownMenuItem(value: 'Mittel', child: Text('Mittel')),
                 DropdownMenuItem(value: 'Schwer', child: Text('Schwer')),
+                DropdownMenuItem(value: 'Experte', child: Text('Experte')),
                 DropdownMenuItem(
                   value: 'Gemischt',
                   child: Text('Gemischt (ansteigend)'),

@@ -111,10 +111,11 @@
 
   function getHolesForDifficulty(difficulty) {
     switch (difficulty) {
-      case 'Einfach': return 30;
-      case 'Mittel': return 45;
+      case 'Einfach': return 34;
+      case 'Mittel': return 48;
       case 'Schwer': return 55;
-      default: return 45;
+      case 'Experte': return 60;
+      default: return 48;
     }
   }
 

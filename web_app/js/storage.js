@@ -21,6 +21,7 @@
         Einfach: 0,
         Mittel: 0,
         Schwer: 0,
+        Experte: 0,
       },
       lastDifficulty: 'Mittel',
     };

@@ -183,20 +183,45 @@ class MultiSudokuEngine {
     }
 
     final double holeRatio = difficulty == 'Einfach'
-        ? 0.38
+        ? 0.48
+        : difficulty == 'Mittel'
+            ? 0.62
+            : difficulty == 'Schwer'
+                ? 0.70
+                : difficulty == 'Experte'
+                    ? 0.75
+                    : 0.62;
+
+    final allKeys = solutionMap.keys.toList();
+    final overlapKeys =
+        allKeys.where((k) => config.cellSubgrids[k]!.length > 1).toList()
+          ..shuffle(_random);
+    final normalKeys =
+        allKeys.where((k) => config.cellSubgrids[k]!.length == 1).toList()
+          ..shuffle(_random);
+
+    final keys = (difficulty == 'Schwer' || difficulty == 'Experte')
+        ? [...overlapKeys, ...normalKeys]
+        : (allKeys..shuffle(_random));
+
+    final targetHoles = (allKeys.length * holeRatio).floor();
+    final minGivensPerSubgrid = difficulty == 'Experte'
+        ? 18
         : difficulty == 'Schwer'
-            ? 0.64
-            : 0.52;
-    final keys = solutionMap.keys.toList()..shuffle(_random);
-    final targetHoles = (keys.length * holeRatio).floor();
+            ? 21
+            : 24;
+    final subgridGivens = List<int>.filled(config.subgrids.length, 81);
 
     final puzzleMap = Map<String, int>.from(solutionMap);
     int removed = 0;
     for (final key in keys) {
       if (removed >= targetHoles) break;
-      final isOverlap = config.cellSubgrids[key]!.length > 1;
-      if (isOverlap && _random.nextDouble() < 0.25) continue;
+      final sgs = config.cellSubgrids[key]!;
+      if (sgs.any((id) => subgridGivens[id] <= minGivensPerSubgrid)) continue;
       puzzleMap[key] = 0;
+      for (final id in sgs) {
+        subgridGivens[id]--;
+      }
       removed++;
     }
 

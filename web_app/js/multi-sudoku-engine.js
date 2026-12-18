@@ -122,19 +122,42 @@
       }
     }
 
-    // Erzeuge das Rätsel durch Entfernen von Ziffern pro Schwierigkeitsgrad
-    const holeRatio = difficulty === 'Einfach' ? 0.38 : difficulty === 'Schwer' ? 0.64 : 0.52;
-    const keys = global.SudokuEngine.shuffle(Object.keys(solutionMap));
-    const targetHoles = Math.floor(keys.length * holeRatio);
+    // Erzeuge das Rätsel durch Entfernen von Ziffern pro Schwierigkeitsgrad (echtes Rätselheft-Niveau)
+    const holeRatio = difficulty === 'Einfach'
+      ? 0.48
+      : difficulty === 'Mittel'
+        ? 0.62
+        : difficulty === 'Schwer'
+          ? 0.70
+          : difficulty === 'Experte'
+            ? 0.75
+            : 0.62;
+
+    const allKeys = Object.keys(solutionMap);
+    const overlapKeys = global.SudokuEngine.shuffle(
+      allKeys.filter((k) => config.cellSubgrids[k].length > 1)
+    );
+    const normalKeys = global.SudokuEngine.shuffle(
+      allKeys.filter((k) => config.cellSubgrids[k].length === 1)
+    );
+
+    // Bei Schwer/Experte Brückenblöcke gezielt stärker leeren, damit echte Gitter-Kombination nötig ist
+    const keys = (difficulty === 'Schwer' || difficulty === 'Experte')
+      ? [...overlapKeys, ...normalKeys]
+      : global.SudokuEngine.shuffle(allKeys);
+
+    const targetHoles = Math.floor(allKeys.length * holeRatio);
+    const minGivensPerSubgrid = difficulty === 'Experte' ? 18 : difficulty === 'Schwer' ? 21 : 24;
+    const subgridGivens = new Array(config.subgrids.length).fill(81);
 
     const puzzleMap = { ...solutionMap };
     let removed = 0;
     for (const key of keys) {
       if (removed >= targetHoles) break;
-      // Überlappende Zellen etwas seltener komplett leeren, damit schöne Logikketten entstehen
-      const isOverlap = config.cellSubgrids[key].length > 1;
-      if (isOverlap && Math.random() < 0.25) continue;
+      const sgs = config.cellSubgrids[key];
+      if (sgs.some((id) => subgridGivens[id] <= minGivensPerSubgrid)) continue;
       puzzleMap[key] = 0;
+      for (const id of sgs) subgridGivens[id]--;
       removed++;
     }
 

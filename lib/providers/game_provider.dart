@@ -80,6 +80,7 @@ class GameProvider extends ChangeNotifier {
     double multiplier = 1.0;
     if (_currentDifficulty == 'Mittel') multiplier = 1.5;
     if (_currentDifficulty == 'Schwer') multiplier = 2.5;
+    if (_currentDifficulty == 'Experte') multiplier = 3.5;
 
     // Zeit-Bonus (sinkt langsam mit der Zeit)
     int timeBonus = (1000 - (_secondsElapsed ~/ 2)).clamp(0, 500);
@@ -107,16 +108,19 @@ class GameProvider extends ChangeNotifier {
     int holes;
     switch (difficulty) {
       case 'Einfach':
-        holes = 30;
+        holes = 34;
         break;
       case 'Mittel':
-        holes = 45;
+        holes = 48;
         break;
       case 'Schwer':
         holes = 55;
         break;
+      case 'Experte':
+        holes = 60;
+        break;
       default:
-        holes = 40;
+        holes = 48;
     }
 
     _isGameOver = false;

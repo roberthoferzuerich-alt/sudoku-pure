@@ -197,6 +197,7 @@ class MultiGameProvider extends ChangeNotifier {
     double mult = 1.0;
     if (g.difficulty == 'Mittel') mult = 1.5;
     if (g.difficulty == 'Schwer') mult = 2.5;
+    if (g.difficulty == 'Experte') mult = 3.5;
     if (g.mode == 'multi') mult *= (1 + g.overlaps * 0.15);
 
     final timeBonus = (1000 - (_secondsElapsed ~/ 2)).clamp(0, 500);

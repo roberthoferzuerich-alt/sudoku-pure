@@ -105,7 +105,7 @@ class _MultiSudokuSetupScreenState extends State<MultiSudokuSetupScreen> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: ['Einfach', 'Mittel', 'Schwer'].map((level) {
+              children: ['Einfach', 'Mittel', 'Schwer', 'Experte'].map((level) {
                 final selected = _difficulty == level;
                 return ChoiceChip(
                   label: Text(level),

@@ -102,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: ['Einfach', 'Mittel', 'Schwer'].map((level) {
+              children: ['Einfach', 'Mittel', 'Schwer', 'Experte'].map((level) {
                 final isSelected = _selectedDifficulty == level;
                 return ChoiceChip(
                   label: Text(level),

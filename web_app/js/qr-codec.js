@@ -6,8 +6,8 @@
 (function (global) {
   'use strict';
 
-  const DIFF_TO_CODE = { Einfach: 'E', Mittel: 'M', Schwer: 'S', Gescannt: 'G' };
-  const CODE_TO_DIFF = { E: 'Einfach', M: 'Mittel', S: 'Schwer', G: 'Gescannt' };
+  const DIFF_TO_CODE = { Einfach: 'E', Mittel: 'M', Schwer: 'S', Experte: 'X', Gescannt: 'G' };
+  const CODE_TO_DIFF = { E: 'Einfach', M: 'Mittel', S: 'Schwer', X: 'Experte', G: 'Gescannt' };
 
   function getOrderedKeys(overlaps) {
     if (overlaps === 0) {

@@ -19,6 +19,7 @@ class SudokuQrCodec {
     'Einfach': 'E',
     'Mittel': 'M',
     'Schwer': 'S',
+    'Experte': 'X',
     'Gescannt': 'G',
   };
 
@@ -26,6 +27,7 @@ class SudokuQrCodec {
     'E': 'Einfach',
     'M': 'Mittel',
     'S': 'Schwer',
+    'X': 'Experte',
     'G': 'Gescannt',
   };
 

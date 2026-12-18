@@ -86,7 +86,7 @@
       return list;
     }
 
-    const diffCycle = ['Einfach', 'Mittel', 'Schwer'];
+    const diffCycle = ['Einfach', 'Mittel', 'Schwer', 'Experte'];
     for (let i = 0; i < count; i++) {
       const diff = options.difficulty === 'Gemischt'
         ? diffCycle[i % diffCycle.length]
