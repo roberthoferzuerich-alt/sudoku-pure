@@ -5,6 +5,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/multi_sudoku_models.dart';
 import '../services/multi_sudoku_engine.dart';
 
+class ExplainedHint {
+  final String key;
+  final int value;
+  final String title;
+  final String reason;
+  final Set<String> regionKeys;
+
+  const ExplainedHint({
+    required this.key,
+    required this.value,
+    required this.title,
+    required this.reason,
+    required this.regionKeys,
+  });
+}
+
 class MultiGameProvider extends ChangeNotifier {
   static const String _activeKey = 'sudoku_pure_flutter_multi_active_v1';
   static const String _multiWinsKey = 'sudoku_pure_flutter_multi_wins_v1';
@@ -26,6 +42,7 @@ class MultiGameProvider extends ChangeNotifier {
 
   final List<Map<String, MultiSudokuCell>> _history = [];
   Set<String> _celebratingKeys = <String>{};
+  ExplainedHint? _activeHint;
   Timer? _timer;
 
   MultiGameProvider() {
@@ -44,6 +61,7 @@ class MultiGameProvider extends ChangeNotifier {
   int get multiWins => _multiWins;
   String get webAppUrl => _webAppUrl;
   Set<String> get celebratingKeys => _celebratingKeys;
+  ExplainedHint? get activeHint => _activeHint;
   bool get hasActiveGame => _game != null && !_isGameOver;
 
   String get formattedTime {
@@ -135,6 +153,7 @@ class MultiGameProvider extends ChangeNotifier {
     _isNotesMode = false;
     _history.clear();
     _celebratingKeys = <String>{};
+    _activeHint = null;
     _persist();
     startTimer();
     notifyListeners();
@@ -215,6 +234,7 @@ class MultiGameProvider extends ChangeNotifier {
     if (g == null || _selectedKey == null || _isGameOver) return;
     final cell = g.cells[_selectedKey!];
     if (cell == null || cell.isLocked) return;
+    _activeHint = null;
 
     _saveHistory();
 
@@ -293,23 +313,190 @@ class MultiGameProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void giveHint() {
+  List<int> _candidatesFor(String key) {
     final g = _game;
-    if (g == null || _isGameOver) return;
-    String? target = _selectedKey;
-    if (target == null || (g.cells[target]?.isSolved ?? true)) {
-      for (final entry in g.cells.entries) {
-        if (!entry.value.isSolved) {
-          target = entry.key;
+    if (g == null) return [];
+    final cell = g.cells[key];
+    if (cell == null || cell.isSolved) return [];
+    final used = <int>{};
+    for (final pk in getPeerKeys(key)) {
+      final p = g.cells[pk];
+      if (p == null) continue;
+      final v = p.isLocked
+          ? p.actualValue
+          : (p.userValue == p.actualValue ? p.userValue : null);
+      if (v != null) used.add(v);
+    }
+    return [
+      for (int n = 1; n <= 9; n++)
+        if (!used.contains(n)) n,
+    ];
+  }
+
+  ExplainedHint? _computeExplainedHint() {
+    final g = _game;
+    if (g == null) return null;
+    final openKeys = g.cells.entries
+        .where((e) => !e.value.isSolved)
+        .map((e) => e.key)
+        .toList();
+    if (openKeys.isEmpty) return null;
+
+    // 1. Naked Single (Brückenfelder bevorzugt)
+    String? bestKey;
+    int? bestVal;
+    bool bestBridge = false;
+    for (final k in openKeys) {
+      final cands = _candidatesFor(k);
+      if (cands.length == 1) {
+        final isBridge = g.cells[k]!.isOverlap;
+        if (isBridge) {
+          bestKey = k;
+          bestVal = cands.first;
+          bestBridge = true;
           break;
+        }
+        if (bestKey == null) {
+          bestKey = k;
+          bestVal = cands.first;
         }
       }
     }
-    if (target == null) return;
-    _selectedKey = target;
+    if (bestKey != null && bestVal != null) {
+      return ExplainedHint(
+        key: bestKey,
+        value: bestVal,
+        title: bestBridge
+            ? '💡 Brücken-Ausschluss (Naked Single)'
+            : '💡 Einziger Kandidat (Naked Single)',
+        reason: bestBridge
+            ? 'Dieses hellblaue Brückenfeld gehört zu mehreren Sudokus. Alle anderen 8 Ziffern sind bereits gesperrt – es passt nur die $bestVal!'
+            : 'Alle anderen 8 Ziffern stehen bereits in Zeile, Spalte oder 3×3-Block – daher gehört hier die $bestVal hin.',
+        regionKeys: getPeerKeys(bestKey).toSet(),
+      );
+    }
+
+    // 2. Hidden Single in 3x3-Block, Zeile oder Spalte
+    for (final sg in g.subgrids) {
+      final sgLabel = g.mode == 'multi' ? ' (${sg.name})' : '';
+      for (int br = 0; br < 3; br++) {
+        for (int bc = 0; bc < 3; bc++) {
+          final boxKeys = <String>[
+            for (int r = 0; r < 3; r++)
+              for (int c = 0; c < 3; c++)
+                '${sg.rowOffset + br * 3 + r},${sg.colOffset + bc * 3 + c}',
+          ];
+          for (int n = 1; n <= 9; n++) {
+            final possible = boxKeys
+                .where(
+                  (k) =>
+                      !(g.cells[k]?.isSolved ?? true) &&
+                      _candidatesFor(k).contains(n),
+                )
+                .toList();
+            if (possible.length == 1) {
+              return ExplainedHint(
+                key: possible.first,
+                value: n,
+                title: '💡 Einziger Platz im 3×3-Block$sgLabel',
+                reason:
+                    'Die Ziffer $n passt in diesem markierten 3×3-Block nur noch in genau dieses eine Feld.',
+                regionKeys: boxKeys.toSet(),
+              );
+            }
+          }
+        }
+      }
+      for (int lr = 0; lr < 9; lr++) {
+        final rowKeys = List.generate(
+          9,
+          (i) => '${sg.rowOffset + lr},${sg.colOffset + i}',
+        );
+        for (int n = 1; n <= 9; n++) {
+          final possible = rowKeys
+              .where(
+                (k) =>
+                    !(g.cells[k]?.isSolved ?? true) &&
+                    _candidatesFor(k).contains(n),
+              )
+              .toList();
+          if (possible.length == 1) {
+            return ExplainedHint(
+              key: possible.first,
+              value: n,
+              title: '💡 Einziger Platz in der Zeile$sgLabel',
+              reason:
+                  'In dieser markierten Zeile kann die Ziffer $n nur noch in diesem einen Feld stehen.',
+              regionKeys: rowKeys.toSet(),
+            );
+          }
+        }
+      }
+      for (int lc = 0; lc < 9; lc++) {
+        final colKeys = List.generate(
+          9,
+          (i) => '${sg.rowOffset + i},${sg.colOffset + lc}',
+        );
+        for (int n = 1; n <= 9; n++) {
+          final possible = colKeys
+              .where(
+                (k) =>
+                    !(g.cells[k]?.isSolved ?? true) &&
+                    _candidatesFor(k).contains(n),
+              )
+              .toList();
+          if (possible.length == 1) {
+            return ExplainedHint(
+              key: possible.first,
+              value: n,
+              title: '💡 Einziger Platz in der Spalte$sgLabel',
+              reason:
+                  'In dieser markierten Spalte gibt es für die Ziffer $n nur noch dieses eine Feld.',
+              regionKeys: colKeys.toSet(),
+            );
+          }
+        }
+      }
+    }
+
+    // 3. Fortgeschrittener Fallback
+    String target = (_selectedKey != null && !(g.cells[_selectedKey!]?.isSolved ?? true))
+        ? _selectedKey!
+        : openKeys.first;
+    final cands = _candidatesFor(target);
+    final solVal = g.cells[target]!.actualValue;
+    return ExplainedHint(
+      key: target,
+      value: solVal,
+      title: '💡 Fortgeschrittener Logik-Tipp',
+      reason:
+          'Mögliche Kandidaten hier: [${cands.join(', ')}]. Durch weiterführenden Ausschluss ergibt sich die $solVal.',
+      regionKeys: getPeerKeys(target).toSet(),
+    );
+  }
+
+  void giveHint() {
+    if (_game == null || _isGameOver) return;
+    final hint = _computeExplainedHint();
+    if (hint == null) return;
+    _activeHint = hint;
+    _selectedKey = hint.key;
+    notifyListeners();
+  }
+
+  void clearHint() {
+    _activeHint = null;
+    notifyListeners();
+  }
+
+  void applyActiveHint() {
+    final hint = _activeHint;
+    if (hint == null) return;
+    _activeHint = null;
+    _selectedKey = hint.key;
     final prevNotes = _isNotesMode;
     _isNotesMode = false;
-    setNumber(g.cells[target]!.actualValue);
+    setNumber(hint.value);
     _isNotesMode = prevNotes;
     notifyListeners();
   }

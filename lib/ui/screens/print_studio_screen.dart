@@ -292,17 +292,17 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
             if (_source == 'multi') ...[
               const SizedBox(height: 16),
               Text(
-                _overlaps == 9
-                    ? 'Layout: Heft-Variante 3×6 (2 Sudokus, 15×12)'
+                _overlaps >= 9
+                    ? 'Sonderform: ${cfg.title} (${cfg.sudokuCount} Sudokus)'
                     : 'Verschachtelungen: $_overlaps (${cfg.sudokuCount} Sudokus – ${cfg.title})',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               Slider(
                 value: _overlaps.toDouble(),
                 min: 1,
-                max: 9,
-                divisions: 8,
-                label: _overlaps == 9 ? '3×6 Heft' : '$_overlaps',
+                max: 13,
+                divisions: 12,
+                label: _overlaps >= 9 ? cfg.title : '$_overlaps',
                 onChanged: (v) => setState(() => _overlaps = v.round()),
               ),
             ],

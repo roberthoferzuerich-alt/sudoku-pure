@@ -25,6 +25,7 @@
     isNotesMode: false,
     history: [],
     celebratingKeys: new Set(),
+    activeHint: null, // { key, value, title, reason, regionKeys: Set }
     boardZoom: 1,
     timerId: null,
   };
@@ -103,19 +104,23 @@
   function updateMultiSetupUI() {
     const cfg = global.MultiSudokuEngine.getLayoutConfig(AppState.multiOverlaps);
     const badge = document.getElementById('overlap-badge');
-    const is3x6 = cfg.overlaps === 9;
+    const isSpecial = cfg.overlaps >= 9;
     if (badge) {
-      badge.textContent = is3x6
-        ? `Heft-Variante 3×6 · 2 Sudokus (15×12)`
+      badge.textContent = isSpecial
+        ? `${cfg.title} · ${cfg.sudokuCount} Sudokus`
         : `${cfg.overlaps} Verschachtelung${cfg.overlaps > 1 ? 'en' : ''} · ${cfg.sudokuCount} Sudokus (${cfg.title})`;
     }
+
+    document.querySelectorAll('#multi-special-chips .chip').forEach((c) => {
+      c.classList.toggle('active', parseInt(c.getAttribute('data-special-ov'), 10) === AppState.multiOverlaps);
+    });
 
     const info = document.getElementById('multi-layout-info');
     if (info) {
       info.innerHTML = `
         <strong>${cfg.title}</strong><br>
         • <strong>${cfg.sudokuCount}</strong> verschachtelte 9×9-Sudokus (${cfg.rows}×${cfg.cols} Gesamtraster)<br>
-        • <strong>${is3x6 ? '2 (3×6 Doppelblock)' : cfg.overlaps}</strong> gemeinsame 3×3-Überlappungsblöcke (${cfg.overlapCells} geteilte Zellen)<br>
+        • <strong>${cfg.overlapCells}</strong> geteilte Überlappungszellen<br>
         • Insgesamt <strong>${cfg.totalCells}</strong> aktive Felder
       `;
     }
@@ -172,7 +177,9 @@
     AppState.isNotesMode = false;
     AppState.history = [];
     AppState.celebratingKeys = new Set();
+    AppState.activeHint = null;
     AppState.boardZoom = 1;
+    hideHintBanner();
 
     document.getElementById('game-modal').classList.add('hidden');
     persistCurrentGame();
@@ -335,6 +342,7 @@
     if (!AppState.game || !AppState.selectedKey || AppState.isGameOver) return;
     const cell = AppState.game.cells[AppState.selectedKey];
     if (!cell || cell.isLocked) return;
+    hideHintBanner();
 
     saveToHistory();
 
@@ -409,17 +417,167 @@
     renderBoard();
   }
 
+  function getCandidatesForKey(key) {
+    const g = AppState.game;
+    const cell = g.cells[key];
+    if (!cell || isCellSolved(cell)) return [];
+    const used = new Set();
+    for (const pk of getPeerKeys(key)) {
+      const p = g.cells[pk];
+      if (!p) continue;
+      const v = p.isLocked ? p.actualValue : (p.userValue === p.actualValue ? p.userValue : null);
+      if (v) used.add(v);
+    }
+    const cands = [];
+    for (let n = 1; n <= 9; n++) {
+      if (!used.has(n)) cands.push(n);
+    }
+    return cands;
+  }
+
+  function findExplainedHint() {
+    const g = AppState.game;
+    if (!g) return null;
+    const openKeys = Object.keys(g.cells).filter((k) => !isCellSolved(g.cells[k]));
+    if (openKeys.length === 0) return null;
+
+    // 1. Naked Single (besonders wertvoll auf Brückenfeldern!)
+    let bestNaked = null;
+    for (const k of openKeys) {
+      const cands = getCandidatesForKey(k);
+      if (cands.length === 1) {
+        const cell = g.cells[k];
+        if (cell.subgrids.length > 1) {
+          bestNaked = { key: k, value: cands[0], isBridge: true };
+          break;
+        }
+        if (!bestNaked) bestNaked = { key: k, value: cands[0], isBridge: false };
+      }
+    }
+    if (bestNaked) {
+      return {
+        key: bestNaked.key,
+        value: bestNaked.value,
+        title: bestNaked.isBridge
+          ? '💡 Brücken-Ausschluss (Naked Single)'
+          : '💡 Einziger Kandidat (Naked Single)',
+        reason: bestNaked.isBridge
+          ? `Dieses hellblaue Brückenfeld gehört zu mehreren Sudokus gleichzeitig. Durch Kombination beider Gitter sind alle anderen 8 Ziffern bereits gesperrt – es passt nur die ${bestNaked.value}!`
+          : `Alle anderen 8 Ziffern kommen bereits in Zeile, Spalte oder 3×3-Block dieses Feldes vor – daher muss hier eine ${bestNaked.value} stehen.`,
+        regionKeys: new Set(getPeerKeys(bestNaked.key)),
+      };
+    }
+
+    // 2. Hidden Single in 3x3-Block, Zeile oder Spalte eines Subgrids
+    for (const sg of g.subgrids) {
+      const sgLabel = g.mode === 'multi' ? ` (${sg.name || `Sudoku #${sg.id + 1}`})` : '';
+
+      // 2a. 3x3-Blöcke
+      for (let br = 0; br < 3; br++) {
+        for (let bc = 0; bc < 3; bc++) {
+          const boxKeys = [];
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) {
+              boxKeys.push(`${sg.rowOffset + br * 3 + r},${sg.colOffset + bc * 3 + c}`);
+            }
+          }
+          for (let n = 1; n <= 9; n++) {
+            const possible = boxKeys.filter((k) => !isCellSolved(g.cells[k]) && getCandidatesForKey(k).includes(n));
+            if (possible.length === 1) {
+              return {
+                key: possible[0],
+                value: n,
+                title: `💡 Einziger Platz im 3×3-Block${sgLabel}`,
+                reason: `Die Ziffer ${n} passt in diesem markierten 3×3-Block nur noch in genau dieses eine Feld – alle anderen freien Felder im Block sind durch Zeilen/Spalten blockiert.`,
+                regionKeys: new Set(boxKeys),
+              };
+            }
+          }
+        }
+      }
+
+      // 2b. Zeilen
+      for (let lr = 0; lr < 9; lr++) {
+        const rowKeys = Array.from({ length: 9 }, (_, i) => `${sg.rowOffset + lr},${sg.colOffset + i}`);
+        for (let n = 1; n <= 9; n++) {
+          const possible = rowKeys.filter((k) => !isCellSolved(g.cells[k]) && getCandidatesForKey(k).includes(n));
+          if (possible.length === 1) {
+            return {
+              key: possible[0],
+              value: n,
+              title: `💡 Einziger Platz in der Zeile${sgLabel}`,
+              reason: `In dieser markierten Zeile kann die Ziffer ${n} nur noch in diesem einen Feld stehen.`,
+              regionKeys: new Set(rowKeys),
+            };
+          }
+        }
+      }
+
+      // 2c. Spalten
+      for (let lc = 0; lc < 9; lc++) {
+        const colKeys = Array.from({ length: 9 }, (_, i) => `${sg.rowOffset + i},${sg.colOffset + lc}`);
+        for (let n = 1; n <= 9; n++) {
+          const possible = colKeys.filter((k) => !isCellSolved(g.cells[k]) && getCandidatesForKey(k).includes(n));
+          if (possible.length === 1) {
+            return {
+              key: possible[0],
+              value: n,
+              title: `💡 Einziger Platz in der Spalte${sgLabel}`,
+              reason: `In dieser markierten Spalte gibt es für die Ziffer ${n} nur noch dieses eine freie Feld.`,
+              regionKeys: new Set(colKeys),
+            };
+          }
+        }
+      }
+    }
+
+    // 3. Fortgeschrittener Fallback: Zelle mit den wenigsten Kandidaten (oder ausgewählte Zelle)
+    let targetKey = AppState.selectedKey && !isCellSolved(g.cells[AppState.selectedKey])
+      ? AppState.selectedKey
+      : openKeys.reduce((best, k) => (getCandidatesForKey(k).length < getCandidatesForKey(best).length ? k : best), openKeys[0]);
+    const cands = getCandidatesForKey(targetKey);
+    const solVal = g.cells[targetKey].actualValue;
+    return {
+      key: targetKey,
+      value: solVal,
+      title: '💡 Fortgeschrittener Logik-Tipp',
+      reason: `Für dieses Feld kommen aktuell noch [${cands.join(', ')}] in Frage. Durch weiterführenden Ausschluss (Paare/Ketten) ergibt sich hier die ${solVal}.`,
+      regionKeys: new Set(getPeerKeys(targetKey)),
+    };
+  }
+
+  function showHintBanner(hint) {
+    const banner = document.getElementById('hint-banner');
+    if (!banner || !hint) return;
+    document.getElementById('hint-banner-title').textContent = hint.title;
+    document.getElementById('hint-banner-body').textContent = hint.reason;
+    banner.classList.remove('hidden');
+  }
+
+  function hideHintBanner() {
+    AppState.activeHint = null;
+    const banner = document.getElementById('hint-banner');
+    if (banner) banner.classList.add('hidden');
+  }
+
   function giveHint() {
     if (!AppState.game || AppState.isGameOver) return;
-    let targetKey = AppState.selectedKey;
-    if (!targetKey || isCellSolved(AppState.game.cells[targetKey])) {
-      targetKey = Object.keys(AppState.game.cells).find((k) => !isCellSolved(AppState.game.cells[k]));
-    }
-    if (!targetKey) return;
-    AppState.selectedKey = targetKey;
+    const hint = findExplainedHint();
+    if (!hint) return;
+    AppState.activeHint = hint;
+    AppState.selectedKey = hint.key;
+    showHintBanner(hint);
+    renderBoard();
+  }
+
+  function applyActiveHint() {
+    if (!AppState.activeHint) return;
+    const { key, value } = AppState.activeHint;
+    hideHintBanner();
+    AppState.selectedKey = key;
     const prevNotes = AppState.isNotesMode;
     AppState.isNotesMode = false;
-    setNumber(AppState.game.cells[targetKey].actualValue);
+    setNumber(value);
     AppState.isNotesMode = prevNotes;
     updateToolButtons();
   }
@@ -545,6 +703,10 @@
 
         if (AppState.celebratingKeys.has(key)) {
           el.classList.add('celebrating');
+        }
+        if (AppState.activeHint) {
+          if (AppState.activeHint.key === key) el.classList.add('hint-target');
+          else if (AppState.activeHint.regionKeys.has(key)) el.classList.add('hint-region');
         }
 
         // 3x3 Block-Ränder für alle zugehörigen Subgrids
@@ -747,6 +909,13 @@
       updateMultiSetupUI();
     });
 
+    document.querySelectorAll('#multi-special-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        AppState.multiOverlaps = parseInt(chip.getAttribute('data-special-ov'), 10) || 9;
+        updateMultiSetupUI();
+      });
+    });
+
     document.querySelectorAll('#multi-difficulty-chips .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         AppState.multiDifficulty = chip.getAttribute('data-difficulty');
@@ -775,6 +944,11 @@
       updateToolButtons();
     });
     document.getElementById('btn-hint').addEventListener('click', giveHint);
+    document.getElementById('btn-hint-apply').addEventListener('click', applyActiveHint);
+    document.getElementById('btn-hint-close').addEventListener('click', () => {
+      hideHintBanner();
+      renderBoard();
+    });
 
     document.getElementById('btn-zoom-in').addEventListener('click', () => {
       AppState.boardZoom = Math.min(1.6, +(AppState.boardZoom + 0.15).toFixed(2));
@@ -923,10 +1097,41 @@
     }
   }
 
+  function initPwa() {
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('Service Worker Registrierung fehlgeschlagen:', err);
+      });
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('btn-pwa-install');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn) installBtn.classList.remove('hidden');
+    });
+
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+    }
+
+    window.addEventListener('appinstalled', () => {
+      if (installBtn) installBtn.classList.add('hidden');
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
     updateHomeHints();
     updateMultiSetupUI();
     checkUrlImport();
+    initPwa();
   });
 })(window);

@@ -584,6 +584,51 @@ html, body {
   transition: background-color 0.25s ease;
 }
 
+.cell.hint-region {
+  background: rgba(245, 158, 11, 0.16) !important;
+}
+
+.cell.hint-target {
+  background: rgba(245, 158, 11, 0.36) !important;
+  outline: 2.5px solid #d97706 !important;
+  outline-offset: -2px;
+  z-index: 3;
+}
+
+.hint-banner {
+  width: 100%;
+  max-width: 680px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #78350f;
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+[data-theme="dark"] .hint-banner {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  border-color: #d97706;
+}
+
+.hint-banner-text {
+  flex: 1;
+  min-width: 220px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.hint-banner-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 /* Thick borders for 3x3 boxes */
 .cell.b-top { border-top: 2.5px solid var(--grid-thick); }
 .cell.b-bottom { border-bottom: 2.5px solid var(--grid-thick); }

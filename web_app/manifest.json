@@ -1,0 +1,26 @@
+{
+  "name": "Sudoku Pure – Multi-Sudoku Studio",
+  "short_name": "Sudoku Pure",
+  "description": "Werbefreies klassisches 9×9- & Multi-Sudoku-Studio mit Druckstudio, PDF-Importer, Anti-Spoiler-Helfer und Offline-Modus.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1d4ed8",
+  "background_color": "#f4f7fb",
+  "lang": "de",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

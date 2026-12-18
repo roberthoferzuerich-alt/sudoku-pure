@@ -82,8 +82,8 @@
     if (badge) {
       badge.textContent = pdfOverlaps === 0
         ? 'Einzelnes 9×9 Sudoku'
-        : pdfOverlaps === 9
-          ? 'Heft-Variante 3×6 · 2 Sudokus (15×12)'
+        : pdfOverlaps >= 9
+          ? `${cfg.title} · ${cfg.sudokuCount} Sudokus`
           : `${cfg.overlaps} Verschachtelung${cfg.overlaps > 1 ? 'en' : ''} · ${cfg.sudokuCount} Sudokus (${cfg.title})`;
     }
 

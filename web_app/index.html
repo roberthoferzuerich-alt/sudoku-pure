@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sudoku Pure – Web &amp; Multi-Sudoku Studio</title>
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Sudoku Pure">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/styles.css">
   <!-- Leichtgewichtige CDN-Bibliotheken für QR-Code-Erzeugung & -Scan sowie OCR -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
@@ -35,6 +42,7 @@
       </nav>
 
       <div class="header-actions">
+        <button id="btn-pwa-install" class="btn btn-primary btn-sm hidden" title="Als App installieren">📲 Installieren</button>
         <button id="btn-theme" class="icon-btn" title="Design wechseln (Hell/Dunkel)" aria-label="Design wechseln">
           <span id="theme-icon">🌙</span>
         </button>
@@ -140,8 +148,8 @@
                   <label for="overlap-slider"><strong>Verschachtelungen:</strong></label>
                   <span id="overlap-badge" class="badge-pill">4 Verschachtelungen · 5 Sudokus (Samurai)</span>
                 </div>
-                <input type="range" id="overlap-slider" min="1" max="9" value="4" step="1" class="styled-slider">
-                <div class="slider-ticks compact-ticks">
+                <input type="range" id="overlap-slider" min="1" max="8" value="4" step="1" class="styled-slider">
+                <div class="slider-ticks">
                   <span>1<br><small>Zwilling</small></span>
                   <span>2<br><small>3er</small></span>
                   <span>3<br><small>4er</small></span>
@@ -149,8 +157,17 @@
                   <span>5<br><small>6er</small></span>
                   <span>6<br><small>7er</small></span>
                   <span>7<br><small>8er</small></span>
-                  <span>8<br><small>9er</small></span>
-                  <span>3×6<br><small>Heft</small></span>
+                  <span>8<br><small>9er Mega</small></span>
+                </div>
+                <div style="margin-top:12px;">
+                  <span class="picker-label">Oder Heft-Sonderform wählen:</span>
+                  <div class="chip-group" id="multi-special-chips">
+                    <button class="chip" type="button" data-special-ov="9">3×6 Heft</button>
+                    <button class="chip" type="button" data-special-ov="10">6×3 Vertikal</button>
+                    <button class="chip" type="button" data-special-ov="11">🦋 Schmetterling</button>
+                    <button class="chip" type="button" data-special-ov="12">🌬️ Windmühle</button>
+                    <button class="chip" type="button" data-special-ov="13">🌸 Blume</button>
+                  </div>
                 </div>
               </div>
 
@@ -208,6 +225,18 @@
           <div class="board-viewport" id="board-viewport">
             <div id="sudoku-board-container" class="board-container">
               <!-- Dynamisch gerendertes 9x9 oder Multi-Sudoku Raster -->
+            </div>
+          </div>
+
+          <!-- Erklärender Tipp-Assistent Banner -->
+          <div id="hint-banner" class="hint-banner hidden">
+            <div class="hint-banner-text">
+              <strong id="hint-banner-title">💡 Tipp-Assistent</strong>
+              <p id="hint-banner-body" style="margin:4px 0 0;"></p>
+            </div>
+            <div class="hint-banner-actions">
+              <button id="btn-hint-apply" class="btn btn-success btn-sm">✓ Einsetzen</button>
+              <button id="btn-hint-close" class="btn btn-outline btn-sm">✕</button>
             </div>
           </div>
 
@@ -302,9 +331,9 @@
                     <label for="ocr-overlap-slider"><strong>Typ / Verschachtelungen:</strong></label>
                     <span id="ocr-overlap-badge" class="badge-pill">Einzelnes 9×9 Sudoku</span>
                   </div>
-                  <input type="range" id="ocr-overlap-slider" min="0" max="9" value="0" step="1" class="styled-slider">
-                  <div class="slider-ticks" style="grid-template-columns: repeat(10, 1fr);">
-                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span>
+                  <input type="range" id="ocr-overlap-slider" min="0" max="13" value="0" step="1" class="styled-slider">
+                  <div class="slider-ticks" style="grid-template-columns: repeat(14, 1fr);font-size:0.68rem;">
+                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span><span>6×3</span><span>🦋</span><span>🌬️</span><span>🌸</span>
                   </div>
                 </div>
 
@@ -376,9 +405,9 @@
                     <label for="pdf-overlap-slider"><strong>Rätsel-Variante auf dieser Seite:</strong></label>
                     <span id="pdf-overlap-badge" class="badge-pill">Heft-Variante 3×6 · 2 Sudokus (15×12)</span>
                   </div>
-                  <input type="range" id="pdf-overlap-slider" min="0" max="9" value="9" step="1" class="styled-slider">
-                  <div class="slider-ticks" style="grid-template-columns: repeat(10, 1fr);">
-                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span>
+                  <input type="range" id="pdf-overlap-slider" min="0" max="13" value="9" step="1" class="styled-slider">
+                  <div class="slider-ticks" style="grid-template-columns: repeat(14, 1fr);font-size:0.68rem;">
+                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span><span>6×3</span><span>🦋</span><span>🌬️</span><span>🌸</span>
                   </div>
                 </div>
 
@@ -449,7 +478,10 @@
                   <label for="print-overlap-slider"><strong>Multi-Sudoku Verschachtelungen:</strong></label>
                   <span id="print-overlap-badge" class="badge-pill">4 Verschachtelungen · 5 Sudokus</span>
                 </div>
-                <input type="range" id="print-overlap-slider" min="1" max="9" value="4" step="1" class="styled-slider">
+                <input type="range" id="print-overlap-slider" min="1" max="13" value="4" step="1" class="styled-slider">
+                <div class="slider-ticks" style="grid-template-columns: repeat(13, 1fr);font-size:0.68rem;">
+                  <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span><span>6×3</span><span>🦋</span><span>🌬️</span><span>🌸</span>
+                </div>
               </div>
 
               <div class="two-col-controls">

@@ -121,7 +121,7 @@ class SudokuQrCodec {
     if (parts.length != 4 || parts[0] != 'SP1') return null;
 
     final overlaps = int.tryParse(parts[1]);
-    if (overlaps == null || overlaps < 0 || overlaps > 9) return null;
+    if (overlaps == null || overlaps < 0 || overlaps > 13) return null;
 
     final difficulty = _codeToDiff[parts[2]] ?? 'Mittel';
     final rle = parts[3];

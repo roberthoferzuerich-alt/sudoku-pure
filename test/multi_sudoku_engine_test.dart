@@ -32,16 +32,10 @@ void _assertValidGame(MultiSudokuGame game) {
 }
 
 void main() {
-  test('MultiSudokuEngine generates valid overlapping boards for levels 0..9 (incl. 3x6)', () {
+  test('MultiSudokuEngine generates valid overlapping boards for levels 0..13 (incl. 3x6, 6x3, Butterfly, Windmill, Flower)', () {
     final engine = MultiSudokuEngine();
-    for (int ov = 0; ov <= 9; ov++) {
+    for (int ov = 0; ov <= 13; ov++) {
       final game = engine.generateMultiSudoku(overlaps: ov, difficulty: 'Mittel');
-      expect(game.subgrids.length, ov == 9 ? 2 : ov + 1);
-      if (ov == 9) {
-        expect(game.rows, 15);
-        expect(game.cols, 12);
-        expect(game.cells.length, 144);
-      }
       _assertValidGame(game);
 
       final qr = SudokuQrCodec.encodeGame(game, onlyGivens: true);

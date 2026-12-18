@@ -29,18 +29,50 @@
     7: 'Samurai-Stern (8er)',
     8: 'Mega-Samurai (9er-Kreuz)',
     9: 'Heft-Variante 3×6 (15×12)',
+    10: 'Heft-Variante 6×3 Vertikal (12×15)',
+    11: 'Schmetterling (Butterfly 12×12)',
+    12: 'Windmühle (Windmill 21×21)',
+    13: 'Blume (Flower 15×15)',
+  };
+
+  const SPECIAL_LAYOUTS = {
+    9: [
+      { rowOffset: 0, colOffset: 0, name: 'Oben-Links' },
+      { rowOffset: 6, colOffset: 3, name: 'Unten-Rechts' },
+    ],
+    10: [
+      { rowOffset: 0, colOffset: 0, name: 'Links-Oben' },
+      { rowOffset: 3, colOffset: 6, name: 'Rechts-Unten' },
+    ],
+    11: [
+      { rowOffset: 0, colOffset: 0, name: 'Flügel NW' },
+      { rowOffset: 0, colOffset: 3, name: 'Flügel NO' },
+      { rowOffset: 3, colOffset: 0, name: 'Flügel SW' },
+      { rowOffset: 3, colOffset: 3, name: 'Flügel SO' },
+    ],
+    12: [
+      { rowOffset: 6, colOffset: 6, name: 'Zentrum' },
+      { rowOffset: 0, colOffset: 3, name: 'Flügel Nord' },
+      { rowOffset: 3, colOffset: 12, name: 'Flügel Ost' },
+      { rowOffset: 12, colOffset: 9, name: 'Flügel Süd' },
+      { rowOffset: 9, colOffset: 0, name: 'Flügel West' },
+    ],
+    13: [
+      { rowOffset: 3, colOffset: 3, name: 'Blütenmitte' },
+      { rowOffset: 0, colOffset: 3, name: 'Blatt Nord' },
+      { rowOffset: 6, colOffset: 3, name: 'Blatt Süd' },
+      { rowOffset: 3, colOffset: 0, name: 'Blatt West' },
+      { rowOffset: 3, colOffset: 6, name: 'Blatt Ost' },
+    ],
   };
 
   function getLayoutConfig(overlaps) {
     const parsed = parseInt(overlaps, 10) || 4;
-    const is3x6 = parsed === 9;
-    const level = is3x6 ? 9 : Math.max(1, Math.min(8, parsed));
+    const isSpecial = Object.prototype.hasOwnProperty.call(SPECIAL_LAYOUTS, parsed);
+    const level = isSpecial ? parsed : Math.max(1, Math.min(8, parsed));
 
-    const rawNodes = is3x6
-      ? [
-          { rowOffset: 0, colOffset: 0, name: 'Oben-Links' },
-          { rowOffset: 6, colOffset: 3, name: 'Unten-Rechts' },
-        ]
+    const rawNodes = isSpecial
+      ? SPECIAL_LAYOUTS[level]
       : BASE_NODES.slice(0, level + 1);
 
     let minR = Infinity;
@@ -94,30 +126,39 @@
 
   function generateMultiSudoku(overlaps = 4, difficulty = 'Mittel') {
     const config = getLayoutConfig(overlaps);
-    const solutionMap = {};
+    let solutionMap = {};
 
-    // Generiere jedes Subgrid der Reihe nach; gemeinsame 3x3-Blöcke werden automatisch übernommen
-    for (const sg of config.subgrids) {
-      const preFilled = new Array(81).fill(0);
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          const key = `${sg.rowOffset + r},${sg.colOffset + c}`;
-          if (solutionMap[key]) {
-            preFilled[r * 9 + c] = solutionMap[key];
+    // Stark überlappende Sonderformen (Schmetterling, Blume) global per randomisiertem MRV lösen
+    if (config.overlaps === 11 || config.overlaps === 13) {
+      let solved = null;
+      for (let attempt = 0; attempt < 8 && !solved; attempt++) {
+        solved = solveMultiSudoku(config.overlaps, {}, { randomize: true, maxSteps: 180000 });
+      }
+      if (!solved) return generateMultiSudoku(overlaps, difficulty);
+      solutionMap = solved;
+    } else {
+      // Generiere jedes Subgrid der Reihe nach; gemeinsame 3x3-Blöcke werden automatisch übernommen
+      for (const sg of config.subgrids) {
+        const preFilled = new Array(81).fill(0);
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const key = `${sg.rowOffset + r},${sg.colOffset + c}`;
+            if (solutionMap[key]) {
+              preFilled[r * 9 + c] = solutionMap[key];
+            }
           }
         }
-      }
 
-      const solved = global.SudokuEngine.generateFullBoard(preFilled);
-      if (!solved) {
-        // Sollte bei Baum-Topologie nie passieren, aber zur Sicherheit neu versuchen
-        return generateMultiSudoku(overlaps, difficulty);
-      }
+        const solved = global.SudokuEngine.generateFullBoard(preFilled);
+        if (!solved) {
+          return generateMultiSudoku(overlaps, difficulty);
+        }
 
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          const key = `${sg.rowOffset + r},${sg.colOffset + c}`;
-          solutionMap[key] = solved[r * 9 + c];
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const key = `${sg.rowOffset + r},${sg.colOffset + c}`;
+            solutionMap[key] = solved[r * 9 + c];
+          }
         }
       }
     }
@@ -192,7 +233,7 @@
    * Löst ein beliebiges (z.B. gescanntes) Multi-Sudoku anhand seiner gegebenen Zellen.
    * Nutzt globale Constraint-Prüfung über alle zugehörigen Subgrids + MRV-Backtracking.
    */
-  function solveMultiSudoku(overlaps, givensMap) {
+  function solveMultiSudoku(overlaps, givensMap, { randomize = false, maxSteps = 120000 } = {}) {
     const config = overlaps === 0
       ? {
           overlaps: 0,
@@ -247,7 +288,7 @@
     }
 
     let steps = 0;
-    const MAX_STEPS = 120000;
+    const MAX_STEPS = maxSteps;
 
     function backtrack() {
       if (++steps > MAX_STEPS) return false;
@@ -275,7 +316,8 @@
 
       if (bestKey === null) return true;
 
-      for (const n of bestCands) {
+      const order = randomize ? global.SudokuEngine.shuffle(bestCands) : bestCands;
+      for (const n of order) {
         values[bestKey] = n;
         if (backtrack()) return true;
         values[bestKey] = 0;

@@ -293,6 +293,65 @@ class _MultiGameScreenState extends State<MultiGameScreen> {
                       ),
                     ),
                   ),
+                  if (provider.activeHint != null)
+                    Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        border: Border.all(color: Colors.amber.shade700),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  provider.activeHint!.title,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: Colors.amber.shade900,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  provider.activeHint!.reason,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: provider.applyActiveHint,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green.shade600,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                            ),
+                            child: const Text(
+                              'Einsetzen',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: provider.clearHint,
+                          ),
+                        ],
+                      ),
+                    ),
                   _buildControls(provider),
                   const SizedBox(height: 12),
                 ],
@@ -351,6 +410,13 @@ class _MultiGameScreenState extends State<MultiGameScreen> {
             if (isPeer) bg = Colors.grey.shade200;
             if (isSame) bg = Colors.blue.shade100;
             if (isSelected) bg = Colors.blue.shade300;
+            if (provider.activeHint != null) {
+              if (provider.activeHint!.key == key) {
+                bg = Colors.amber.shade300;
+              } else if (provider.activeHint!.regionKeys.contains(key)) {
+                bg = Colors.amber.shade100;
+              }
+            }
             if (isCelebrating) bg = Colors.blue.shade900;
 
             bool bTop = false;

@@ -358,19 +358,19 @@ class _BookletScannerScreenState extends State<BookletScannerScreen> {
                     Text(
                       _overlaps == 0
                           ? 'Raster-Typ: Klassisches 9×9 Sudoku'
-                          : _overlaps == 9
-                              ? 'Raster-Typ: Heft-Variante 3×6 (2 Sudokus, 15×12)'
+                          : _overlaps >= 9
+                              ? 'Raster-Typ: ${cfg.title}'
                               : 'Raster-Typ: $_overlaps Verschachtelung${_overlaps > 1 ? 'en' : ''} (${cfg.title})',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     Slider(
                       value: _overlaps.toDouble(),
                       min: 0,
-                      max: 9,
-                      divisions: 9,
+                      max: 13,
+                      divisions: 13,
                       label: _overlaps == 0
                           ? '9×9'
-                          : (_overlaps == 9 ? '3×6 Heft' : '$_overlaps'),
+                          : (_overlaps >= 9 ? cfg.title : '$_overlaps'),
                       onChanged: (v) {
                         final next = v.round();
                         final nextCfg = MultiSudokuEngine.getLayoutConfig(next);

@@ -42,8 +42,8 @@ class _MultiSudokuSetupScreenState extends State<MultiSudokuSetupScreen> {
                 child: Column(
                   children: [
                     Text(
-                      _overlaps == 9
-                          ? 'Heft-Variante 3×6 · 2 Sudokus'
+                      _overlaps >= 9
+                          ? '${cfg.title} · ${cfg.sudokuCount} Sudokus'
                           : '${cfg.overlaps} Verschachtelung${cfg.overlaps > 1 ? 'en' : ''} · ${cfg.sudokuCount} Sudokus',
                       style: TextStyle(
                         fontSize: 18,
@@ -79,13 +79,11 @@ class _MultiSudokuSetupScreenState extends State<MultiSudokuSetupScreen> {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             Slider(
-              value: _overlaps.toDouble(),
+              value: _overlaps.clamp(1, 8).toDouble(),
               min: 1,
-              max: 9,
-              divisions: 8,
-              label: _overlaps == 9
-                  ? 'Heft 3×6 (2 Sudokus)'
-                  : '$_overlaps (${cfg.sudokuCount} Sudokus)',
+              max: 8,
+              divisions: 7,
+              label: '${_overlaps.clamp(1, 8)}',
               onChanged: (v) => setState(() => _overlaps = v.round()),
             ),
             Row(
@@ -93,9 +91,32 @@ class _MultiSudokuSetupScreenState extends State<MultiSudokuSetupScreen> {
               children: const [
                 Text('1 (Zwilling)', style: TextStyle(fontSize: 11)),
                 Text('4 (Samurai)', style: TextStyle(fontSize: 11)),
-                Text('8 (9er)', style: TextStyle(fontSize: 11)),
-                Text('3×6 (Heft)', style: TextStyle(fontSize: 11)),
+                Text('8 (9er Mega)', style: TextStyle(fontSize: 11)),
               ],
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Oder Heft-Sonderform:',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: const [
+                (9, '3×6 Heft'),
+                (10, '6×3 Vertikal'),
+                (11, '🦋 Schmetterling'),
+                (12, '🌬️ Windmühle'),
+                (13, '🌸 Blume'),
+              ].map((item) {
+                final selected = _overlaps == item.$1;
+                return ChoiceChip(
+                  label: Text(item.$2),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _overlaps = item.$1),
+                );
+              }).toList(),
             ),
             const SizedBox(height: 20),
             const Text(

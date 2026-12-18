@@ -70,7 +70,7 @@
     if (parts.length !== 4 || parts[0] !== 'SP1') return null;
 
     const overlaps = parseInt(parts[1], 10);
-    if (isNaN(overlaps) || overlaps < 0 || overlaps > 9) return null;
+    if (isNaN(overlaps) || overlaps < 0 || overlaps > 13) return null;
 
     const difficulty = CODE_TO_DIFF[parts[2]] || 'Mittel';
     const rle = parts[3];

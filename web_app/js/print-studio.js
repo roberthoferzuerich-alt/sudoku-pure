@@ -300,8 +300,8 @@
     const badge = document.getElementById('print-overlap-badge');
     if (badge) {
       const cfg = global.MultiSudokuEngine.getLayoutConfig(options.overlaps);
-      badge.textContent = cfg.overlaps === 9
-        ? 'Heft-Variante 3×6 · 2 Sudokus (15×12)'
+      badge.textContent = cfg.overlaps >= 9
+        ? `${cfg.title} · ${cfg.sudokuCount} Sudokus`
         : `${cfg.overlaps} Verschachtelung${cfg.overlaps > 1 ? 'en' : ''} · ${cfg.sudokuCount} Sudokus (${cfg.title})`;
     }
 
