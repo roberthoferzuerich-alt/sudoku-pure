@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sudoku Pure – Web &amp; Multi-Sudoku Studio</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <!-- Leichtgewichtige CDN-Bibliotheken für QR-Code-Erzeugung & -Scan sowie OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header no-print">
+      <div class="header-left">
+        <button id="btn-back" class="icon-btn hidden" title="Zurück" aria-label="Zurück">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </button>
+        <div class="brand" id="brand-home" role="button" tabindex="0">
+          <span class="brand-icon" aria-hidden="true">⊞</span>
+          <span class="brand-title">Sudoku Pure</span>
+        </div>
+      </div>
+
+      <nav class="header-nav" aria-label="Hauptnavigation">
+        <button class="nav-pill active" data-view="home">Start</button>
+        <button class="nav-pill" data-view="multi-setup">Multi-Sudoku</button>
+        <button class="nav-pill" data-view="scanner">Heft-Scanner</button>
+        <button class="nav-pill" data-view="print">Druckstudio</button>
+        <button class="nav-pill" data-view="course">Lehrgang</button>
+        <button class="nav-pill" data-view="manual">Handbuch</button>
+        <button class="nav-pill" data-view="profile">Statistik</button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btn-theme" class="icon-btn" title="Design wechseln (Hell/Dunkel)" aria-label="Design wechseln">
+          <span id="theme-icon">🌙</span>
+        </button>
+        <button id="btn-help" class="icon-btn" title="Anleitung" aria-label="Anleitung">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+        <button id="btn-about" class="icon-btn" title="Über diese App" aria-label="Über diese App">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Views Container -->
+    <main class="app-main no-print">
+
+      <!-- 1. HOME VIEW -->
+      <section id="view-home" class="view active">
+        <div class="hero-card">
+          <div class="hero-icon">⊞</div>
+          <h1>Sudoku Pure</h1>
+          <p class="hero-subtitle">Werbefreies klassisches 9×9-Sudoku, verschachteltes Multi-Sudoku, flexibler Heftdruck &amp; Kamera-Scanner.</p>
+
+          <div class="difficulty-picker">
+            <span class="picker-label">Schwierigkeit wählen:</span>
+            <div class="chip-group" id="home-difficulty-chips">
+              <button class="chip" data-difficulty="Einfach">Einfach</button>
+              <button class="chip active" data-difficulty="Mittel">Mittel</button>
+              <button class="chip" data-difficulty="Schwer">Schwer</button>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button id="btn-continue-classic" class="btn btn-primary btn-lg">
+              <span>▶</span> Fortsetzen
+            </button>
+            <button id="btn-new-classic" class="btn btn-success btn-lg">
+              <span>＋</span> Neues Spiel (9×9)
+            </button>
+          </div>
+          <p id="saved-game-hint" class="muted-hint"></p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card" data-goto="multi-setup">
+            <div class="feature-badge">Neu</div>
+            <div class="feature-icon">🧩</div>
+            <h3>Multi-Sudoku</h3>
+            <p>Verschachtelte Sudokus (Zwilling bis Mega-Samurai) – Anzahl der Verschachtelungen stufenlos per Schieberegler wählen.</p>
+            <span class="feature-link">Konfigurieren →</span>
+          </article>
+
+          <article class="feature-card" data-goto="print">
+            <div class="feature-icon">🖨️</div>
+            <h3>Druckstudio &amp; Hefte</h3>
+            <p>A4, A5, Letter, Querformat, 1–4 pro Seite oder komplettes Multi-Sudoku-Heft inkl. Lösungsseiten &amp; QR-Codes.</p>
+            <span class="feature-link">Drucken &amp; PDF →</span>
+          </article>
+
+          <article class="feature-card" data-goto="scanner">
+            <div class="feature-icon">📷</div>
+            <h3>Heft-Scanner</h3>
+            <p>Leere Multi-Sudokus aus gedruckten Heften per QR-Code oder Kamera-/Foto-Erkennung einscannen und direkt spielen.</p>
+            <span class="feature-link">Scanner öffnen →</span>
+          </article>
+
+          <article class="feature-card" data-goto="profile">
+            <div class="feature-icon">🏆</div>
+            <h3>Statistik &amp; Profil</h3>
+            <p>Siege, Gesamtpunkte, Bestzeiten nach Schwierigkeitsgrad und aktive Serien im Überblick.</p>
+            <span class="feature-link">Statistik ansehen →</span>
+          </article>
+
+          <article class="feature-card" data-goto="course">
+            <div class="feature-badge">Kurs</div>
+            <div class="feature-icon">🎓</div>
+            <h3>Multi-Sudoku-Lehrgang</h3>
+            <p>6 praxisnahe Lektionen vom Zwilling bis zum Mega-Samurai – inkl. Direktstart für jede Trainingsstufe.</p>
+            <span class="feature-link">Lehrgang starten →</span>
+          </article>
+
+          <article class="feature-card" data-goto="manual">
+            <div class="feature-icon">📖</div>
+            <h3>Benutzerhandbuch</h3>
+            <p>Ausführliche Anleitung zu allen Funktionen, Druckformaten, QR-/Foto-Scanner &amp; Flutter-Export.</p>
+            <span class="feature-link">Handbuch öffnen →</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- 2. MULTI-SUDOKU SETUP VIEW -->
+      <section id="view-multi-setup" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>🧩 Multi-Sudoku konfigurieren</h2>
+            <p>Wähle die Anzahl der Verschachtelungen (überlappende 3×3-Blöcke) über den Schieberegler.</p>
+          </div>
+
+          <div class="multi-setup-grid">
+            <div class="setup-controls">
+              <div class="control-block">
+                <div class="slider-header">
+                  <label for="overlap-slider"><strong>Verschachtelungen:</strong></label>
+                  <span id="overlap-badge" class="badge-pill">4 Verschachtelungen · 5 Sudokus (Samurai)</span>
+                </div>
+                <input type="range" id="overlap-slider" min="1" max="9" value="4" step="1" class="styled-slider">
+                <div class="slider-ticks compact-ticks">
+                  <span>1<br><small>Zwilling</small></span>
+                  <span>2<br><small>3er</small></span>
+                  <span>3<br><small>4er</small></span>
+                  <span>4<br><small>Samurai</small></span>
+                  <span>5<br><small>6er</small></span>
+                  <span>6<br><small>7er</small></span>
+                  <span>7<br><small>8er</small></span>
+                  <span>8<br><small>9er</small></span>
+                  <span>3×6<br><small>Heft</small></span>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <span class="picker-label">Schwierigkeit:</span>
+                <div class="chip-group" id="multi-difficulty-chips">
+                  <button class="chip" data-difficulty="Einfach">Einfach</button>
+                  <button class="chip active" data-difficulty="Mittel">Mittel</button>
+                  <button class="chip" data-difficulty="Schwer">Schwer</button>
+                </div>
+              </div>
+
+              <div class="info-box" id="multi-layout-info">
+                <!-- Dynamisch befüllt -->
+              </div>
+
+              <div class="action-row">
+                <button id="btn-continue-multi" class="btn btn-secondary hidden">▶ Letztes Multi-Sudoku fortsetzen</button>
+                <button id="btn-start-multi" class="btn btn-primary btn-lg">🧩 Multi-Sudoku starten</button>
+                <button id="btn-print-multi-direct" class="btn btn-outline">🖨️ Direkt als Heft drucken</button>
+              </div>
+            </div>
+
+            <div class="layout-preview-box">
+              <span class="preview-title">Vorschau der Verschachtelung</span>
+              <canvas id="multi-preview-canvas" width="320" height="320"></canvas>
+              <small class="muted-hint">Blau markierte 3×3-Felder sind gemeinsame Überlappungen.</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. GAME VIEW (Klassisch & Multi-Sudoku) -->
+      <section id="view-game" class="view">
+        <div class="game-layout">
+          <div class="game-topbar">
+            <div class="game-title-group">
+              <h2 id="game-mode-title">Sudoku Pure</h2>
+              <span id="game-difficulty-badge" class="badge-pill">Mittel</span>
+            </div>
+            <div class="game-status-bar">
+              <div class="stat-pill" id="stat-errors">Fehler: <strong>0/3</strong></div>
+              <div class="stat-pill" id="stat-score">Punkte: <strong>0</strong></div>
+              <div class="stat-pill" id="stat-timer">⏱ <strong>00:00</strong></div>
+            </div>
+            <div class="game-top-actions">
+              <button id="btn-zoom-out" class="icon-btn multi-only hidden" title="Verkleinern">➖</button>
+              <button id="btn-zoom-in" class="icon-btn multi-only hidden" title="Vergrößern">➕</button>
+              <button id="btn-game-print" class="btn btn-outline btn-sm">🖨️ Drucken</button>
+              <button id="btn-game-new" class="btn btn-outline btn-sm">↻ Neu</button>
+            </div>
+          </div>
+
+          <div class="board-viewport" id="board-viewport">
+            <div id="sudoku-board-container" class="board-container">
+              <!-- Dynamisch gerendertes 9x9 oder Multi-Sudoku Raster -->
+            </div>
+          </div>
+
+          <div class="controls-dock">
+            <div class="tool-row">
+              <button id="btn-undo" class="tool-btn" title="Rückgängig (Strg+Z)">
+                <span class="tool-icon">↶</span>
+                <span>Undo</span>
+              </button>
+              <button id="btn-auto-notes" class="tool-btn" title="Alle möglichen Notizen ausfüllen">
+                <span class="tool-icon">✨</span>
+                <span>Auto</span>
+              </button>
+              <button id="btn-erase" class="tool-btn" title="Zelle löschen (Entf)">
+                <span class="tool-icon">⌫</span>
+                <span>Löschen</span>
+              </button>
+              <button id="btn-notes-mode" class="tool-btn" title="Notiz-Modus umschalten (N)">
+                <span class="tool-icon">✏️</span>
+                <span>Notiz</span>
+              </button>
+              <button id="btn-hint" class="tool-btn" title="Tipp für ausgewähltes Feld">
+                <span class="tool-icon">💡</span>
+                <span>Tipp</span>
+              </button>
+            </div>
+
+            <div class="number-pad" id="number-pad">
+              <!-- Ziffern 1-9 dynamisch gerendert -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. HEFT-SCANNER VIEW -->
+      <section id="view-scanner" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>📷 Multi-Sudoku Heft-Scanner</h2>
+            <p>Scanne leere Sudokus aus gedruckten Heften – blitzschnell per QR-Code oder per Kamera-/Foto-Rastererkennung für beliebige Papierhefte.</p>
+          </div>
+
+          <div class="tab-bar">
+            <button class="tab-btn active" data-scan-tab="qr">📱 QR-Code Scan (Heft)</button>
+            <button class="tab-btn" data-scan-tab="ocr">📄 Foto / Kamera Raster-Scan (OCR)</button>
+            <button class="tab-btn" data-scan-tab="pdf">📑 PDF-Heft-Import (e-Paper)</button>
+          </div>
+
+          <!-- QR Tab -->
+          <div id="scan-tab-qr" class="scan-tab-content active">
+            <div class="scanner-grid">
+              <div class="camera-box">
+                <video id="qr-video" playsinline muted class="camera-video hidden"></video>
+                <canvas id="qr-canvas" class="hidden"></canvas>
+                <div id="qr-placeholder" class="camera-placeholder">
+                  <span>📷</span>
+                  <p>Kamera starten oder Foto mit QR-Code hochladen</p>
+                </div>
+                <div id="qr-overlay" class="scan-reticle hidden"></div>
+              </div>
+
+              <div class="scanner-controls">
+                <h3>QR-Code aus dem Heft scannen</h3>
+                <p class="muted-hint">Jedes in unserem Druckstudio erstellte Sudoku- oder Multi-Sudoku-Heft enthält einen QR-Code mit dem kompletten leeren Rätsel.</p>
+                <div class="action-stack">
+                  <button id="btn-start-qr-cam" class="btn btn-primary">📷 Kamera starten</button>
+                  <button id="btn-stop-qr-cam" class="btn btn-outline hidden">⏹ Kamera stoppen</button>
+                  <label class="btn btn-secondary file-btn">
+                    🖼️ Bild / Foto hochladen
+                    <input type="file" id="qr-file-input" accept="image/*" hidden>
+                  </label>
+                </div>
+
+                <div class="divider-text">oder Code direkt einfügen</div>
+                <div class="inline-form">
+                  <input type="text" id="qr-manual-code" class="text-input" placeholder="SP1|... Code aus QR einfügen">
+                  <button id="btn-load-manual-code" class="btn btn-outline">Laden</button>
+                </div>
+
+                <div id="qr-status" class="status-banner hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- OCR / Paper Booklet Tab -->
+          <div id="scan-tab-ocr" class="scan-tab-content">
+            <div class="ocr-layout">
+              <div class="ocr-step-controls">
+                <h3>1. Heft-Layout &amp; Foto wählen</h3>
+                <div class="control-block">
+                  <div class="slider-header">
+                    <label for="ocr-overlap-slider"><strong>Typ / Verschachtelungen:</strong></label>
+                    <span id="ocr-overlap-badge" class="badge-pill">Einzelnes 9×9 Sudoku</span>
+                  </div>
+                  <input type="range" id="ocr-overlap-slider" min="0" max="9" value="0" step="1" class="styled-slider">
+                  <div class="slider-ticks" style="grid-template-columns: repeat(10, 1fr);">
+                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span>
+                  </div>
+                </div>
+
+                <div class="action-row">
+                  <button id="btn-start-ocr-cam" class="btn btn-primary">📷 Kamera öffnen</button>
+                  <button id="btn-capture-ocr" class="btn btn-success hidden">📸 Foto aufnehmen</button>
+                  <button id="btn-stop-ocr-cam" class="btn btn-outline hidden">⏹ Stopp</button>
+                  <label class="btn btn-secondary file-btn">
+                    🖼️ Heft-Foto laden
+                    <input type="file" id="ocr-file-input" accept="image/*" hidden>
+                  </label>
+                </div>
+
+                <div class="ocr-preview-stage">
+                  <video id="ocr-video" playsinline muted class="camera-video hidden"></video>
+                  <div id="ocr-canvas-wrap" class="ocr-canvas-wrap hidden">
+                    <canvas id="ocr-canvas"></canvas>
+                  </div>
+                  <div id="ocr-placeholder" class="camera-placeholder">
+                    <span>📄</span>
+                    <p>Fotografiere ein leeres Sudoku / Multi-Sudoku aus deinem Heft oder lade ein Foto hoch.<br><small>Tipp: Möglichst gerade von oben bei gutem Licht fotografieren.</small></p>
+                  </div>
+                </div>
+
+                <div id="ocr-crop-controls" class="crop-controls hidden">
+                  <div class="crop-sliders">
+                    <label>Rand links/rechts: <input type="range" id="crop-margin-x" min="0" max="30" value="4"></label>
+                    <label>Rand oben/unten: <input type="range" id="crop-margin-y" min="0" max="30" value="4"></label>
+                    <label>Kontrast-Schwelle: <input type="range" id="ocr-threshold" min="80" max="210" value="145"></label>
+                  </div>
+                  <button id="btn-run-ocr" class="btn btn-primary btn-lg">🔍 Ziffern automatisch erkennen (OCR)</button>
+                </div>
+
+                <div id="ocr-status" class="status-banner hidden"></div>
+              </div>
+
+              <div class="ocr-editor-panel">
+                <h3>2. Erkanntes Rätsel prüfen &amp; starten</h3>
+                <p class="muted-hint">Klicke auf ein Feld im Raster, um erkannte Ziffern zu korrigieren oder manuell einzugeben (Tasten 1–9, 0/Entf zum Löschen).</p>
+                <div id="ocr-editor-board" class="ocr-editor-board"></div>
+                <div class="ocr-editor-actions">
+                  <button id="btn-ocr-clear" class="btn btn-outline btn-sm">🗑 Raster leeren</button>
+                  <button id="btn-ocr-validate" class="btn btn-secondary btn-sm">✓ Lösbarkeit prüfen</button>
+                  <button id="btn-ocr-play" class="btn btn-success">▶ Gescanntes Rätsel spielen</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PDF e-Paper Booklet Importer Tab -->
+          <div id="scan-tab-pdf" class="scan-tab-content">
+            <div class="ocr-layout">
+              <div class="ocr-step-controls">
+                <h3>1. e-Paper PDF-Heft öffnen &amp; Seite wählen</h3>
+                <div class="action-row" style="margin-bottom:14px;">
+                  <label class="btn btn-primary file-btn">
+                    📑 PDF-Heft auswählen (.pdf)
+                    <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" hidden>
+                  </label>
+                  <div id="pdf-pager" class="pdf-pager hidden">
+                    <button id="btn-pdf-prev" class="btn btn-outline btn-sm">◀</button>
+                    <span id="pdf-page-indicator" class="badge-pill">Seite 1 / 1</span>
+                    <button id="btn-pdf-next" class="btn btn-outline btn-sm">▶</button>
+                  </div>
+                </div>
+
+                <div class="control-block">
+                  <div class="slider-header">
+                    <label for="pdf-overlap-slider"><strong>Rätsel-Variante auf dieser Seite:</strong></label>
+                    <span id="pdf-overlap-badge" class="badge-pill">Heft-Variante 3×6 · 2 Sudokus (15×12)</span>
+                  </div>
+                  <input type="range" id="pdf-overlap-slider" min="0" max="9" value="9" step="1" class="styled-slider">
+                  <div class="slider-ticks" style="grid-template-columns: repeat(10, 1fr);">
+                    <span>9×9</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>3×6</span>
+                  </div>
+                </div>
+
+                <div class="ocr-preview-stage">
+                  <div id="pdf-canvas-wrap" class="ocr-canvas-wrap hidden">
+                    <canvas id="pdf-canvas"></canvas>
+                  </div>
+                  <div id="pdf-placeholder" class="camera-placeholder">
+                    <span>📑</span>
+                    <p>Lade dein gekaufte e-Paper PDF-Heft (z. B. von Küng Rätsel).<br><small>Alles wird zu 100 % lokal in deinem Browser verarbeitet – kein Upload nötig.</small></p>
+                  </div>
+                </div>
+
+                <div id="pdf-crop-controls" class="crop-controls hidden">
+                  <div class="crop-sliders">
+                    <label>Links (%): <input type="range" id="pdf-crop-left" min="0" max="45" value="10"></label>
+                    <label>Rechts (%): <input type="range" id="pdf-crop-right" min="0" max="45" value="10"></label>
+                    <label>Oben (%): <input type="range" id="pdf-crop-top" min="0" max="45" value="12"></label>
+                    <label>Unten (%): <input type="range" id="pdf-crop-bottom" min="0" max="45" value="12"></label>
+                  </div>
+                  <div class="action-row">
+                    <button id="btn-pdf-autoframe" class="btn btn-outline btn-sm">🎯 Gitter automatisch einrahmen</button>
+                    <button id="btn-pdf-extract" class="btn btn-primary">🔍 Rätsel aus PDF-Seite auslesen</button>
+                  </div>
+                </div>
+
+                <div id="pdf-status" class="status-banner hidden"></div>
+              </div>
+
+              <div class="ocr-editor-panel">
+                <h3>2. Ausgelesenes PDF-Rätsel prüfen &amp; starten</h3>
+                <p class="muted-hint">Klicke auf ein Feld zum Korrigieren (Tasten 1–9, 0/Entf zum Löschen). Danach direkt spielen oder als QR-Code an die Flutter-App senden.</p>
+                <div id="pdf-editor-board" class="ocr-editor-board"></div>
+                <div class="ocr-editor-actions">
+                  <button id="btn-pdf-clear" class="btn btn-outline btn-sm">🗑 Leeren</button>
+                  <button id="btn-pdf-validate" class="btn btn-secondary btn-sm">✓ Prüfen</button>
+                  <button id="btn-pdf-qr" class="btn btn-outline btn-sm">📱 QR für Flutter</button>
+                  <button id="btn-pdf-play" class="btn btn-success">▶ Direkt spielen</button>
+                </div>
+                <div id="pdf-flutter-qr-box" class="pdf-flutter-qr-box hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DRUCKSTUDIO VIEW -->
+      <section id="view-print" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>🖨️ Druckstudio &amp; Heft-Generator</h2>
+            <p>Konfiguriere Format, Layout, Seitenaufteilung, QR-Codes zum Einscannen und optionale Lösungsseiten.</p>
+          </div>
+
+          <div class="print-studio-grid">
+            <div class="print-options">
+              <div class="control-block">
+                <label class="field-label">Rätsel-Quelle</label>
+                <select id="print-source" class="select-input">
+                  <option value="current">Aktuelles Spiel (falls vorhanden)</option>
+                  <option value="new-classic">Neue klassische 9×9 Sudokus generieren</option>
+                  <option value="new-multi" selected>Neues Multi-Sudoku-Heft generieren</option>
+                </select>
+              </div>
+
+              <div class="control-block" id="print-multi-slider-block">
+                <div class="slider-header">
+                  <label for="print-overlap-slider"><strong>Multi-Sudoku Verschachtelungen:</strong></label>
+                  <span id="print-overlap-badge" class="badge-pill">4 Verschachtelungen · 5 Sudokus</span>
+                </div>
+                <input type="range" id="print-overlap-slider" min="1" max="9" value="4" step="1" class="styled-slider">
+              </div>
+
+              <div class="two-col-controls">
+                <div class="control-block">
+                  <label class="field-label" for="print-paper">Papierformat</label>
+                  <select id="print-paper" class="select-input">
+                    <option value="a4-portrait">A4 Hochformat (210 × 297 mm)</option>
+                    <option value="a4-landscape">A4 Querformat (297 × 210 mm)</option>
+                    <option value="a5-portrait">A5 Heftformat (148 × 210 mm)</option>
+                    <option value="letter-portrait">US Letter (216 × 279 mm)</option>
+                  </select>
+                </div>
+
+                <div class="control-block">
+                  <label class="field-label" for="print-per-page">Rätsel pro Seite</label>
+                  <select id="print-per-page" class="select-input">
+                    <option value="1">1 pro Seite (Großdruck)</option>
+                    <option value="2">2 pro Seite</option>
+                    <option value="4">4 pro Seite (kompakt)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="two-col-controls">
+                <div class="control-block">
+                  <label class="field-label" for="print-count">Anzahl Rätsel im Heft</label>
+                  <input type="number" id="print-count" class="text-input" min="1" max="12" value="4">
+                </div>
+
+                <div class="control-block">
+                  <label class="field-label" for="print-difficulty">Schwierigkeit</label>
+                  <select id="print-difficulty" class="select-input">
+                    <option value="Einfach">Einfach</option>
+                    <option value="Mittel" selected>Mittel</option>
+                    <option value="Schwer">Schwer</option>
+                    <option value="Gemischt">Gemischt (ansteigend)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="control-block">
+                <label class="field-label" for="print-title">Heft-Titel</label>
+                <input type="text" id="print-title" class="text-input" value="Sudoku Pure – Rätselheft">
+              </div>
+
+              <div class="checkbox-list">
+                <label class="check-item"><input type="checkbox" id="print-include-qr" checked> QR-Code pro leerem Rätsel drucken (zum Einscannen in die App)</label>
+                <label class="check-item"><input type="checkbox" id="print-include-cover" checked> Deckblatt für Heft-Ausgabe hinzufügen</label>
+                <label class="check-item"><input type="checkbox" id="print-include-solutions" checked> Lösungsseiten am Ende des Hefts anhängen</label>
+                <label class="check-item"><input type="checkbox" id="print-only-givens" checked> Nur vorgegebene Zahlen drucken (leeres Rätsel)</label>
+              </div>
+
+              <div class="action-row">
+                <button id="btn-generate-print-preview" class="btn btn-secondary">🔄 Vorschau aktualisieren</button>
+                <button id="btn-execute-print" class="btn btn-primary btn-lg">🖨️ Drucken / Als PDF speichern</button>
+              </div>
+            </div>
+
+            <div class="print-preview-panel">
+              <div class="preview-bar">
+                <span>Live-Druckvorschau</span>
+                <span id="print-page-count-badge" class="badge-pill">0 Seiten</span>
+              </div>
+              <div id="print-preview-scroll" class="print-preview-scroll">
+                <div id="print-preview-content" class="print-preview-content"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. PROFILE / STATISTICS VIEW -->
+      <section id="view-profile" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>🏆 Profil &amp; Statistik</h2>
+            <p>Alle Spielstände und Erfolge werden lokal in deinem Browser gespeichert.</p>
+          </div>
+          <div id="stats-grid" class="stats-grid"></div>
+          <div class="panel-footer">
+            <button id="btn-reset-stats" class="btn btn-outline btn-sm">🗑 Statistik zurücksetzen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. MULTI-SUDOKU LEHRGANG VIEW -->
+      <section id="view-course" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>🎓 Multi-Sudoku-Lehrgang</h2>
+            <p>Schritt für Schritt vom 2er-Zwilling bis zum 9er-Mega-Samurai – mit direktem Übungsstart zu jeder Lektion.</p>
+          </div>
+
+          <div class="prose course-lessons">
+            <div class="lesson-card">
+              <h3>Lektion 1: Anatomie eines Multi-Sudokus</h3>
+              <p>Ein Multi-Sudoku besteht aus mehreren 9×9-Sudokus, die sich gemeinsame <strong>3×3-Eckblöcke (Brückenblöcke, hellblau)</strong> teilen. Wichtig: Zeilen und Spalten enden immer am Rand ihres eigenen 9×9-Gitters – <strong>nur im gemeinsamen 3×3-Block</strong> gelten die Regeln beider Sudokus gleichzeitig.</p>
+              <button class="btn btn-outline btn-sm" data-practice-overlaps="1" data-practice-diff="Einfach">▶ Übung 1: Zwilling (Einfach) starten</button>
+            </div>
+
+            <div class="lesson-card">
+              <h3>Lektion 2: Die goldene Regel – Außen beginnen</h3>
+              <p>Starte niemals im Zentrum! Äußere Sudokus besitzen mehr Startvorgaben und lassen sich eigenständig anlösen. Sobald sich die hellblauen Brückenblöcke füllen, überträgst du diese Ziffern ins nächste Gitter und arbeitest dich schrittweise zur Mitte vor.</p>
+              <button class="btn btn-outline btn-sm" data-practice-overlaps="2" data-practice-diff="Einfach">▶ Übung 2: 3er-Diagonale starten</button>
+            </div>
+
+            <div class="lesson-card">
+              <h3>Lektion 3: Brücken-Technik (Ziffern-Transfer)</h3>
+              <p>Wenn eine Ziffer in Sudoku A im Brückenblock nur noch in einer bestimmten Zeile stehen darf, schließt Sudoku B oft direkt 2 der 3 Felder aus – schon steht die Ziffer fest. Nutze im Brückenblock gezielt den <strong>Notiz-Modus (✏️)</strong>.</p>
+              <button class="btn btn-outline btn-sm" data-practice-overlaps="3" data-practice-diff="Mittel">▶ Übung 3: 4er-Kleeblatt (Mittel) starten</button>
+            </div>
+
+            <div class="lesson-card">
+              <h3>Lektion 4: Kreuz-Ausschluss &amp; Doppel-Sperren</h3>
+              <p>Jede Zelle in einem Brückenblock hat statt 20 ganze <strong>32 Nachbarfelder (Peers)</strong> aus beiden Sudokus! Ein <em>Pointing Pair</em> im Brückenblock sperrt die Ziffer sofort in beiden Gittern. Tipp: Schalte zum Lernen kurz <strong>Auto-Notizen (✨)</strong> ein.</p>
+            </div>
+
+            <div class="lesson-card">
+              <h3>Lektion 5: Taktik für den Klassischen Samurai (Stufe 4)</h3>
+              <p><strong>Runde 1:</strong> Alle 4 Ecken nacheinander anlösen. <strong>Runde 2:</strong> Neue Ziffern aus den 4 Brückenblöcken ins Zentrum übertragen. <strong>Runde 3:</strong> Das Zentrum liefert neue Hinweise zurück in die Ecken – bis der Dominoeffekt das ganze Rätsel löst.</p>
+              <button class="btn btn-primary btn-sm" data-practice-overlaps="4" data-practice-diff="Mittel">▶ Übung 4: Klassischer Samurai (5 Sudokus) starten</button>
+            </div>
+
+            <div class="lesson-card">
+              <h3>Lektion 6: Mega-Samurai (Stufen 5–8) &amp; Papier-Training</h3>
+              <p>Bei 6–9 Sudokus arbeitest du in Wellen von den äußersten Flügeln über die inneren Ecken bis ins Zentrum. Nutze die <strong>Zoom-Tasten (➕/➖)</strong> oder drucke dir im <strong>Druckstudio</strong> ein A4-Heft mit QR-Codes aus, um jederzeit digital weiterzuspielen.</p>
+              <button class="btn btn-success btn-sm" data-practice-overlaps="6" data-practice-diff="Mittel">▶ Übung 5: 7er-Samurai starten</button>
+              <button class="btn btn-outline btn-sm" data-practice-overlaps="8" data-practice-diff="Mittel">▶ Meisterprüfung: 9er Mega-Samurai</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. AUSFÜHRLICHES BENUTZERHANDBUCH VIEW -->
+      <section id="view-manual" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>📖 Ausführliches Benutzerhandbuch</h2>
+            <p>Alle Funktionen von Sudoku Pure Web &amp; Flutter im Detail erklärt.</p>
+          </div>
+          <div class="prose">
+            <h3>1. Klassisches 9×9-Sudoku</h3>
+            <ul>
+              <li><strong>Schwierigkeitsgrade:</strong> Einfach (30 freie Felder), Mittel (45), Schwer (55).</li>
+              <li><strong>Werkzeuge:</strong> Undo (bis 20 Schritte), Notiz-Modus (automatische Bereinigung), Auto-Notizen, Tipp, Fehlerlimit (3/3 klassisch, 5/5 Multi-Sudoku) &amp; automatische Spielstandsspeicherung.</li>
+              <li><strong>Punkteformel:</strong> 50 Punkte pro richtigem Feld × Schwierigkeitsfaktor (1,0 / 1,5 / 2,5 + Multi-Bonus) + Zeitbonus − 100 pro Fehler.</li>
+              <li><strong>Tastatur:</strong> Pfeiltasten (Navigation), <code>1–9</code> (Eingabe), <code>0/Entf</code> (Löschen), <code>N</code> (Notizen), <code>Strg+Z</code> (Undo).</li>
+            </ul>
+
+            <h3>2. Multi-Sudoku &amp; Verschachtelungs-Schieberegler</h3>
+            <p>Über den Schieberegler wählst du <strong>1 bis 8 Verschachtelungen</strong> (2 bis 9 überlappende 9×9-Sudokus). Hellblaue 3×3-Blöcke kennzeichnen gemeinsame Überlappungen. Mit <strong>➕ / ➖</strong> passt du die Brettgröße optimal an.</p>
+
+            <h3>3. Druckstudio &amp; Rätselhefte</h3>
+            <ul>
+              <li><strong>Formate:</strong> A4 Hochformat, A4 Querformat, A5 Heftformat, US Letter.</li>
+              <li><strong>Layout:</strong> 1, 2 oder 4 Rätsel pro Seite, 1–12 Rätsel pro Heft, optionales Deckblatt &amp; Lösungsseiten am Heftende.</li>
+              <li><strong>QR-Codes:</strong> Jedes leere Rätsel kann mit einem kompakten <code>SP1|...</code>-QR-Code gedruckt werden.</li>
+            </ul>
+
+            <h3>4. Heft-Scanner &amp; Flutter-Export</h3>
+            <ul>
+              <li><strong>QR-Code-Scan:</strong> Kamera oder Foto erkennt den Heft-QR-Code und startet das Rätsel sofort spielbar.</li>
+              <li><strong>Foto-/OCR-Scanner:</strong> Fotografiere beliebige gedruckte Multi-Sudoku-Hefte, richte das Raster aus, lasse die Ziffern automatisch erkennen und korrigiere sie im interaktiven Editor.</li>
+              <li><strong>Import aus der Flutter-App:</strong> Über einen Export-Link (<code>?import=SP1|...</code>) oder QR-Code aus der Flutter-App öffnet die Web-App das übertragene Rätsel direkt auf dem Spielfeld.</li>
+            </ul>
+
+            <h3>5. Statistik &amp; Design</h3>
+            <p>Alle Siege, Multi-Sudoku-Abschlüsse, Gesamtpunkte und Bestzeiten werden lokal im Browser gespeichert. Über das Mond/Sonne-Symbol oben rechts wechselst du jederzeit zwischen Hell- und Dunkelmodus.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. HELP VIEW (Kurzhilfe) -->
+      <section id="view-help" class="view">
+        <div class="panel-card">
+          <h2>🧩 Anleitung &amp; Tipps</h2>
+          <div class="prose">
+            <h3>Die Grundregeln</h3>
+            <p>Fülle jedes <strong>9×9-Gitter</strong> so mit den Zahlen von <strong>1 bis 9</strong>, dass jede Zahl in jeder Zeile, jeder Spalte und jedem 3×3-Block genau einmal vorkommt.</p>
+            <h3>Multi-Sudoku &amp; Verschachtelungen</h3>
+            <p>Beim Multi-Sudoku teilen sich benachbarte 9×9-Sudokus gemeinsame <strong>3×3-Eckblöcke</strong> (hellblau markiert). Jede Zahl im überlappenden Block muss gleichzeitig die Regeln beider Sudokus erfüllen. Über den <strong>Schieberegler</strong> kannst du von 1 Verschachtelung (Zwilling, 2 Sudokus) bis zu 8 Verschachtelungen (Mega-Samurai, 9 Sudokus) frei wählen.</p>
+            <h3>Heft drucken &amp; scannen</h3>
+            <ul>
+              <li><strong>Druckstudio:</strong> Wähle A4 Hoch/Quer, A5-Heft oder US Letter, 1–4 Rätsel pro Seite, Deckblatt, QR-Codes und Lösungen.</li>
+              <li><strong>QR-Code-Scan:</strong> Scanne den QR-Code auf deinem gedruckten Heft, um das leere Multi-Sudoku sofort digital zu spielen.</li>
+              <li><strong>Papier-Scanner (OCR):</strong> Fotografiere ein beliebiges gedrucktes Multi-Sudoku-Heft, lass die Ziffern erkennen, prüfe sie im Editor und starte direkt.</li>
+            </ul>
+            <h3>Tastatursteuerung am PC</h3>
+            <ul>
+              <li><strong>Pfeiltasten:</strong> Zelle auswählen</li>
+              <li><strong>1–9:</strong> Zahl eingeben (oder Notiz setzen)</li>
+              <li><strong>0 / Entf / Backspace:</strong> Zelle löschen</li>
+              <li><strong>N:</strong> Notiz-Modus umschalten · <strong>Strg+Z:</strong> Rückgängig</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. ABOUT VIEW -->
+      <section id="view-about" class="view">
+        <div class="panel-card about-card">
+          <div class="hero-icon">⊞</div>
+          <h2>Sudoku Pure Web</h2>
+          <p class="muted-hint">Version 2.0.0 · Web &amp; Multi-Sudoku Edition</p>
+          <hr>
+          <div class="about-list">
+            <div><strong>Basis-App:</strong> Robert Hofer, Zürich – erweitert zur modernen Web-App mit Multi-Sudoku, flexiblem Druckstudio &amp; Heft-Scanner.</div>
+            <div><strong>Kontakt:</strong> robert.hofer.zuerich@bluewin.ch</div>
+            <div><strong>Technologie:</strong> HTML5, CSS3, Vanilla JavaScript, Canvas, WebRTC Kamera-API, QR &amp; OCR</div>
+            <div><strong>Mission:</strong> 100 % werbefreies, schnelles Spiel- und Rätselvergnügen – digital und auf Papier.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="mobile-bottom-nav no-print" aria-label="Mobile Navigation">
+      <button class="mob-nav-btn active" data-view="home"><span>🏠</span><small>Start</small></button>
+      <button class="mob-nav-btn" data-view="multi-setup"><span>🧩</span><small>Multi</small></button>
+      <button class="mob-nav-btn" data-view="scanner"><span>📷</span><small>Scan</small></button>
+      <button class="mob-nav-btn" data-view="print"><span>🖨️</span><small>Druck</small></button>
+      <button class="mob-nav-btn" data-view="course"><span>🎓</span><small>Kurs</small></button>
+      <button class="mob-nav-btn" data-view="manual"><span>📖</span><small>Handbuch</small></button>
+    </nav>
+
+    <!-- Game Over / Win Modal -->
+    <div id="game-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div id="modal-emoji" class="modal-emoji">🎉</div>
+        <h2 id="modal-title">Gewonnen!</h2>
+        <p id="modal-message"></p>
+        <div id="modal-stats" class="modal-stats"></div>
+        <div class="modal-actions">
+          <button id="modal-btn-home" class="btn btn-outline">Hauptmenü</button>
+          <button id="modal-btn-new" class="btn btn-primary">Neues Spiel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated Print Output Root (only visible during window.print()) -->
+    <div id="print-root" class="print-only"></div>
+  </div>
+
+  <!-- Application Scripts (work on both http:// and file://) -->
+  <script src="js/storage.js" defer></script>
+  <script src="js/sudoku-engine.js" defer></script>
+  <script src="js/multi-sudoku-engine.js" defer></script>
+  <script src="js/qr-codec.js" defer></script>
+  <script src="js/print-studio.js" defer></script>
+  <script src="js/scanner.js" defer></script>
+  <script src="js/pdf-importer.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

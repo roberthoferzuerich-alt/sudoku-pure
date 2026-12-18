@@ -1,0 +1,46 @@
+name: sudoku
+description: "Sudoku Pure - Ein minimalistisches Rätselerlebnis."
+publish_to: 'none'
+version: 1.0.0+1 # Erhöht auf 1.0.0 für deinen ersten stabilen Build
+
+environment:
+  sdk: '>=3.10.4 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.5+1
+  sqflite: ^2.4.2
+  path: ^1.9.1
+  confetti: ^0.8.0
+  flutter_markdown: ^0.7.7+1
+  pdf: ^3.10.0
+  printing: ^5.11.0
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.1
+  qr_flutter: ^4.1.0
+  shared_preferences: ^2.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+# Konfiguration für das App Icon
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21 # Empfohlen für adaptive icons
+  adaptive_icon_background: "#0d1b2a" 
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+
+# Alles unter flutter: darf nur EINMAL in der Datei stehen
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icon/app_icon.png
+    - assets/docs/benutzerhandbuch.md
+    - assets/docs/multi_sudoku_lehrgang.md
