@@ -32,6 +32,7 @@ class PrintService {
     required bool includeCover,
     required bool includeSolutions,
     required bool onlyGivens,
+    String? printNo,
   }) async {
     if (puzzles.isEmpty) return;
     final doc = pw.Document();
@@ -39,6 +40,7 @@ class PrintService {
     final now = DateTime.now();
     final dateStr =
         '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
+    final noPrefix = (printNo != null && printNo.isNotEmpty) ? '$printNo · ' : '';
 
     // 1. Optionales Deckblatt
     if (includeCover) {
@@ -62,6 +64,27 @@ class PrintService {
             child: pw.Column(
               mainAxisAlignment: pw.MainAxisAlignment.center,
               children: [
+                if (printNo != null && printNo.isNotEmpty) ...[
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: PdfColors.blue900, width: 1.2),
+                      borderRadius: pw.BorderRadius.circular(12),
+                    ),
+                    child: pw.Text(
+                      'Druck-Nr. $printNo',
+                      style: pw.TextStyle(
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.blue900,
+                      ),
+                    ),
+                  ),
+                  pw.SizedBox(height: 10),
+                ],
                 pw.Text(
                   title.isEmpty ? 'Sudoku Pure – Rätselheft' : title,
                   textAlign: pw.TextAlign.center,
@@ -130,7 +153,7 @@ class PrintService {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text(
-                    title.isEmpty ? 'Sudoku Pure' : title,
+                    '$noPrefix${title.isEmpty ? 'Sudoku Pure' : title}',
                     style: pw.TextStyle(
                       fontWeight: pw.FontWeight.bold,
                       fontSize: 10,
@@ -199,7 +222,7 @@ class PrintService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      'Lösungen – $title',
+                      'Lösungen $noPrefix$title',
                       style: pw.TextStyle(
                         fontWeight: pw.FontWeight.bold,
                         fontSize: 10,

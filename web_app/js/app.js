@@ -70,7 +70,10 @@
     if (viewName === 'home') updateHomeHints();
     if (viewName === 'multi-setup') updateMultiSetupUI();
     if (viewName === 'profile') renderStatsView();
-    if (viewName === 'print') global.PrintStudio.updatePreview(AppState.game, true);
+    if (viewName === 'print') {
+      global.PrintStudio.updatePreview(AppState.game, true);
+      global.PrintStudio.renderSavedBooklets();
+    }
     if (viewName === 'game' && AppState.game && !AppState.isGameOver) startTimer();
   }
 
@@ -822,6 +825,24 @@
     });
     document.getElementById('btn-generate-print-preview').addEventListener('click', () => {
       global.PrintStudio.updatePreview(AppState.game, true);
+    });
+    document.getElementById('btn-save-booklet').addEventListener('click', () => {
+      const saved = global.PrintStudio.saveCurrentBooklet();
+      if (saved) {
+        const btn = document.getElementById('btn-save-booklet');
+        const old = btn.textContent;
+        btn.textContent = '✔ Gesichert!';
+        setTimeout(() => { btn.textContent = old; }, 1400);
+      }
+    });
+    document.getElementById('booklet-import-input').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        global.PrintStudio.importBookletFile(e.target.files[0]);
+      }
+      e.target.value = '';
+    });
+    document.getElementById('booklet-search-input').addEventListener('input', () => {
+      global.PrintStudio.renderSavedBooklets();
     });
     document.getElementById('btn-execute-print').addEventListener('click', () => {
       global.PrintStudio.executePrint(AppState.game);

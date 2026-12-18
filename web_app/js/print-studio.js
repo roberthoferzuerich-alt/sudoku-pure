@@ -7,6 +7,7 @@
   'use strict';
 
   let cachedPuzzles = [];
+  let currentPrintNo = null;
   let dynamicPageStyleEl = null;
 
   const PAPER_CONFIG = {
@@ -106,27 +107,29 @@
     const perPage = parseInt(options.perPage, 10) || 1;
     const pages = [];
     const todayStr = new Date().toLocaleDateString('de-DE');
+    const displayNo = options.printNo || currentPrintNo || global.SudokuStorage.peekNextPrintNumber();
 
     // 1. Optionales Deckblatt
     if (options.includeCover && !options.solutionsOnly && puzzles.length >= 1) {
       const first = puzzles[0];
       const modeDesc = first.mode === 'multi'
-        ? `Multi-Sudoku · ${first.overlaps} Verschachtelung${first.overlaps > 1 ? 'en' : ''} (${first.subgrids.length} Sudokus)`
+        ? `Multi-Sudoku · ${first.overlaps === 9 ? 'Heft-Variante 3×6' : `${first.overlaps} Verschachtelung${first.overlaps > 1 ? 'en' : ''}`} (${first.subgrids.length} Sudokus)`
         : 'Klassisches 9×9 Sudoku';
 
       pages.push(`
         <div class="print-page print-cover ${isPreview ? 'preview-sheet' : ''}">
           <div>
             <div style="font-size:36pt;color:#1e3a8a;">⊞</div>
+            <div style="display:inline-block;padding:4px 14px;border:1.5px solid #1e3a8a;border-radius:999px;font-weight:700;font-size:12pt;color:#1e3a8a;margin-bottom:8px;">Druck-Nr. ${escapeHtml(displayNo)}</div>
             <h1>${escapeHtml(options.title || 'Sudoku Pure – Rätselheft')}</h1>
             <p class="cover-meta">${modeDesc}</p>
             <p class="cover-meta">${puzzles.length} Rätsel · Schwierigkeit: ${escapeHtml(options.difficulty)} · ${paper.label}</p>
             <p class="cover-meta">Erstellt am ${todayStr}</p>
             <div class="cover-box">
-              <strong>Tipp zum Einscannen:</strong><br>
+              <strong>Tipp zum Einscannen &amp; Nachdrucken:</strong><br>
               ${options.includeQr
-                ? 'Jedes leere Rätsel in diesem Heft enthält einen QR-Code. Öffne den <em>Heft-Scanner</em> in Sudoku Pure Web, um jedes Rätsel sofort digital zu spielen oder zu prüfen.'
-                : 'Öffne den <em>Foto/Kamera-Scanner</em> in Sudoku Pure Web, um ein leeres Rätsel aus diesem Heft direkt zu digitalisieren.'}
+                ? `Jedes leere Rätsel enthält einen QR-Code. Im Druckstudio findest du dieses Heft jederzeit über <strong>Druck-Nr. ${escapeHtml(displayNo)}</strong> wieder.`
+                : `Im Druckstudio findest du dieses Heft jederzeit über <strong>Druck-Nr. ${escapeHtml(displayNo)}</strong> zum Nachdrucken wieder.`}
             </div>
           </div>
         </div>
@@ -190,14 +193,14 @@
       pages.push(`
         <div class="print-page ${isPreview ? 'preview-sheet' : ''}">
           <div class="print-page-header">
-            <strong>${escapeHtml(options.title || 'Sudoku Pure')}</strong>
+            <strong>${escapeHtml(displayNo)} · ${escapeHtml(options.title || 'Sudoku Pure')}</strong>
             <span>${paper.label} · Seite ${p + 1} / ${totalPuzzlePages}</span>
           </div>
           <div class="print-puzzles-grid per-page-${perPage} ${paper.landscape ? 'landscape' : ''}">
             ${cardsHtml}
           </div>
           <div class="print-page-footer">
-            <span>Sudoku Pure Web</span>
+            <span>Sudoku Pure Web · Druck-Nr. ${escapeHtml(displayNo)}</span>
             <span>Viel Spaß beim Lösen!</span>
           </div>
         </div>
@@ -235,14 +238,14 @@
         pages.push(`
           <div class="print-page ${isPreview ? 'preview-sheet' : ''}">
             <div class="print-page-header">
-              <strong>Lösungen – ${escapeHtml(options.title || 'Sudoku Pure')}</strong>
+              <strong>Lösungen ${escapeHtml(displayNo)} – ${escapeHtml(options.title || 'Sudoku Pure')}</strong>
               <span>Lösungsseite ${sp + 1} / ${solPages}</span>
             </div>
             <div class="print-puzzles-grid per-page-${solPerPage} ${paper.landscape ? 'landscape' : ''}">
               ${cardsHtml}
             </div>
             <div class="print-page-footer">
-              <span>Sudoku Pure Web</span>
+              <span>Sudoku Pure Web · Druck-Nr. ${escapeHtml(displayNo)}</span>
               <span>Lösungsteil</span>
             </div>
           </div>
@@ -304,6 +307,7 @@
 
     if (regenerate || cachedPuzzles.length === 0) {
       cachedPuzzles = buildPuzzlesForPrint(options, currentGame);
+      currentPrintNo = null; // Neue Rätsel erhalten beim Sichern/Drucken eine neue Nummer
     }
 
     const preview = buildBookletHtml(cachedPuzzles, options, true);
@@ -318,10 +322,14 @@
   }
 
   function executePrint(currentGame, { solutionsOnly = false } = {}) {
-    const options = { ...readOptionsFromUI(), solutionsOnly };
     if (cachedPuzzles.length === 0) {
-      cachedPuzzles = buildPuzzlesForPrint(options, currentGame);
+      cachedPuzzles = buildPuzzlesForPrint(readOptionsFromUI(), currentGame);
     }
+    // Vergibt automatisch eine fortlaufende Druck-Nummer & sichert das Heft beim Drucken
+    if (!currentPrintNo) {
+      saveCurrentBooklet();
+    }
+    const options = { ...readOptionsFromUI(), solutionsOnly, printNo: currentPrintNo };
     applyDynamicPageStyle(options.paper);
     const printable = buildBookletHtml(cachedPuzzles, options, false);
     const printRoot = document.getElementById('print-root');
@@ -331,9 +339,157 @@
     }
   }
 
+  function saveCurrentBooklet() {
+    if (cachedPuzzles.length === 0) return null;
+    const options = readOptionsFromUI();
+    if (!currentPrintNo) {
+      currentPrintNo = global.SudokuStorage.nextPrintNumber();
+    }
+    const codes = cachedPuzzles.map((g) => global.SudokuQRCodec.encodePuzzle(g, true));
+    const entry = {
+      id: `bk_${Date.now()}`,
+      printNo: currentPrintNo,
+      savedAt: new Date().toLocaleString('de-DE'),
+      title: (options.title || 'Sudoku Pure – Rätselheft').trim(),
+      paper: options.paper,
+      perPage: options.perPage,
+      difficulty: options.difficulty,
+      count: cachedPuzzles.length,
+      mode: cachedPuzzles[0].mode,
+      overlaps: cachedPuzzles[0].overlaps || 0,
+      codes,
+    };
+    global.SudokuStorage.saveBooklet(entry);
+    updatePreview(null, false);
+    renderSavedBooklets();
+    return entry;
+  }
+
+  function loadBookletByEntry(entry, { autoPrint = false, solutionsOnly = false } = {}) {
+    if (!entry || !Array.isArray(entry.codes) || entry.codes.length === 0) return false;
+    const restored = [];
+    for (const code of entry.codes) {
+      const dec = global.SudokuQRCodec.decodePuzzle(code);
+      if (!dec) continue;
+      const g = global.MultiSudokuEngine.buildGameFromGivens(
+        dec.overlaps,
+        dec.givensMap,
+        dec.difficulty
+      );
+      if (g) restored.push(g);
+    }
+    if (restored.length === 0) return false;
+
+    cachedPuzzles = restored;
+    currentPrintNo = entry.printNo || global.SudokuStorage.nextPrintNumber();
+    if (entry.title) document.getElementById('print-title').value = entry.title;
+    if (entry.paper) document.getElementById('print-paper').value = entry.paper;
+    if (entry.perPage) document.getElementById('print-per-page').value = String(entry.perPage);
+    document.getElementById('print-only-givens').checked = true;
+
+    updatePreview(null, false);
+    if (autoPrint) {
+      executePrint(null, { solutionsOnly });
+    }
+    return true;
+  }
+
+  function exportBookletJson(entry) {
+    const blob = new Blob([JSON.stringify(entry, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (entry.title || 'sudoku-heft').replace(/[^a-zA-Z0-9_-]+/g, '_');
+    a.download = `${safeName}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function importBookletFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (!parsed || !Array.isArray(parsed.codes) || parsed.codes.length === 0) {
+          alert('Ungültige Heft-Datei.');
+          return;
+        }
+        parsed.id = `bk_${Date.now()}`;
+        parsed.savedAt = parsed.savedAt || new Date().toLocaleString('de-DE');
+        global.SudokuStorage.saveBooklet(parsed);
+        renderSavedBooklets();
+        loadBookletByEntry(parsed);
+      } catch {
+        alert('JSON-Datei konnte nicht gelesen werden.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function renderSavedBooklets() {
+    const container = document.getElementById('saved-booklets-list');
+    if (!container) return;
+    const searchEl = document.getElementById('booklet-search-input');
+    const query = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const allList = global.SudokuStorage.getSavedBooklets();
+    const list = query
+      ? allList.filter((b) =>
+          (b.printNo || '').toLowerCase().includes(query) ||
+          (b.title || '').toLowerCase().includes(query) ||
+          (b.difficulty || '').toLowerCase().includes(query)
+        )
+      : allList;
+
+    if (list.length === 0) {
+      container.innerHTML = allList.length === 0
+        ? '<small class="muted-hint">Noch keine Hefte gesichert. Beim Drucken oder über „💾 Heft sichern“ erhält jedes Heft automatisch eine Druck-Nummer (#001, #002, …).</small>'
+        : '<small class="muted-hint">Kein Heft zu dieser Suche gefunden.</small>';
+      return;
+    }
+
+    container.innerHTML = '';
+    for (const item of list) {
+      const row = document.createElement('div');
+      row.className = 'saved-booklet-item';
+      const typeLabel = item.mode === 'multi'
+        ? (item.overlaps === 9 ? '3×6 Heft' : `${item.overlaps}er Multi`)
+        : '9×9 Klassisch';
+      const noBadge = item.printNo ? `<span class="badge-pill" style="margin-right:6px;">${escapeHtml(item.printNo)}</span>` : '';
+
+      row.innerHTML = `
+        <div class="saved-booklet-meta">
+          ${noBadge}<strong>${escapeHtml(item.title)}</strong><br>
+          <span class="muted-hint">${item.count} Rätsel · ${typeLabel} · ${escapeHtml(item.difficulty)} · ${escapeHtml(item.savedAt)}</span>
+        </div>
+        <div class="saved-booklet-actions">
+          <button class="btn btn-outline btn-sm" data-act="load" title="In Vorschau laden">📂 Laden</button>
+          <button class="btn btn-primary btn-sm" data-act="print" title="Erneut leer drucken">🖨️ Leer</button>
+          <button class="btn btn-outline btn-sm" data-act="sol" title="Nur Lösungen drucken">🔑</button>
+          <button class="btn btn-outline btn-sm" data-act="json" title="Als JSON sichern">⬇</button>
+          <button class="btn btn-outline btn-sm" data-act="del" title="Löschen">🗑</button>
+        </div>
+      `;
+
+      row.querySelector('[data-act="load"]').addEventListener('click', () => loadBookletByEntry(item));
+      row.querySelector('[data-act="print"]').addEventListener('click', () => loadBookletByEntry(item, { autoPrint: true, solutionsOnly: false }));
+      row.querySelector('[data-act="sol"]').addEventListener('click', () => loadBookletByEntry(item, { autoPrint: true, solutionsOnly: true }));
+      row.querySelector('[data-act="json"]').addEventListener('click', () => exportBookletJson(item));
+      row.querySelector('[data-act="del"]').addEventListener('click', () => {
+        global.SudokuStorage.deleteBooklet(item.id);
+        renderSavedBooklets();
+      });
+
+      container.appendChild(row);
+    }
+  }
+
   global.PrintStudio = {
     updatePreview,
     executePrint,
     buildPuzzlesForPrint,
+    saveCurrentBooklet,
+    renderSavedBooklets,
+    importBookletFile,
   };
 })(window);

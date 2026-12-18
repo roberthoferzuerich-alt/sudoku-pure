@@ -505,8 +505,21 @@
 
               <div class="action-row">
                 <button id="btn-generate-print-preview" class="btn btn-secondary">🔄 Neue Rätsel</button>
+                <button id="btn-save-booklet" class="btn btn-outline">💾 Heft sichern</button>
                 <button id="btn-execute-print" class="btn btn-primary btn-lg">🖨️ Drucken / Als PDF</button>
                 <button id="btn-print-solutions-only" class="btn btn-outline btn-sm">🔑 Nur Lösungen drucken</button>
+              </div>
+
+              <div class="saved-booklets-box">
+                <div class="saved-booklets-header">
+                  <strong>📚 Gesicherte Hefte (nach Druck-Nr. wiederfinden)</strong>
+                  <label class="btn btn-outline btn-sm file-btn">
+                    ⬆ JSON laden
+                    <input type="file" id="booklet-import-input" accept="application/json,.json" hidden>
+                  </label>
+                </div>
+                <input type="text" id="booklet-search-input" class="text-input" placeholder="🔍 Nach Nummer (#001) oder Titel suchen..." style="margin-bottom:10px;">
+                <div id="saved-booklets-list" class="saved-booklets-list"></div>
               </div>
             </div>
 

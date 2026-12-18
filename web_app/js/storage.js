@@ -9,6 +9,8 @@
     ACTIVE_MULTI: 'sudoku_pure_active_multi_v2',
     STATS: 'sudoku_pure_stats_v2',
     THEME: 'sudoku_pure_theme_v2',
+    SAVED_BOOKLETS: 'sudoku_pure_saved_booklets_v1',
+    PRINT_COUNTER: 'sudoku_pure_print_counter_v1',
   };
 
   function defaultStats() {
@@ -106,6 +108,41 @@
     localStorage.setItem(KEYS.THEME, theme);
   }
 
+  function getSavedBooklets() {
+    return safeParse(localStorage.getItem(KEYS.SAVED_BOOKLETS), []);
+  }
+
+  function nextPrintNumber() {
+    const current = parseInt(localStorage.getItem(KEYS.PRINT_COUNTER) || '0', 10) || 0;
+    const next = current + 1;
+    localStorage.setItem(KEYS.PRINT_COUNTER, String(next));
+    return `#${String(next).padStart(3, '0')}`;
+  }
+
+  function peekNextPrintNumber() {
+    const current = parseInt(localStorage.getItem(KEYS.PRINT_COUNTER) || '0', 10) || 0;
+    return `#${String(current + 1).padStart(3, '0')}`;
+  }
+
+  function saveBooklet(entry) {
+    const list = getSavedBooklets();
+    const existingIdx = list.findIndex((b) => b.printNo && b.printNo === entry.printNo);
+    if (existingIdx >= 0) {
+      list[existingIdx] = entry;
+    } else {
+      list.unshift(entry);
+    }
+    if (list.length > 50) list.length = 50;
+    localStorage.setItem(KEYS.SAVED_BOOKLETS, JSON.stringify(list));
+    return list;
+  }
+
+  function deleteBooklet(id) {
+    const list = getSavedBooklets().filter((b) => b.id !== id);
+    localStorage.setItem(KEYS.SAVED_BOOKLETS, JSON.stringify(list));
+    return list;
+  }
+
   global.SudokuStorage = {
     saveActiveGame,
     loadActiveGame,
@@ -115,5 +152,10 @@
     resetStats,
     getTheme,
     setTheme,
+    getSavedBooklets,
+    saveBooklet,
+    deleteBooklet,
+    nextPrintNumber,
+    peekNextPrintNumber,
   };
 })(window);
