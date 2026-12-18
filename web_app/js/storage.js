@@ -119,7 +119,15 @@
     return `#${String(next).padStart(3, '0')}`;
   }
 
+  let remoteSyncActive = false;
+  let remoteNextPrintNo = null;
+
+  function isRemoteSyncActive() {
+    return remoteSyncActive;
+  }
+
   function peekNextPrintNumber() {
+    if (remoteSyncActive && remoteNextPrintNo) return remoteNextPrintNo;
     const current = parseInt(localStorage.getItem(KEYS.PRINT_COUNTER) || '0', 10) || 0;
     return `#${String(current + 1).padStart(3, '0')}`;
   }
@@ -143,6 +151,55 @@
     return list;
   }
 
+  async function syncBookletsFromServer() {
+    try {
+      const res = await fetch('api/booklets.php', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || !data.ok || !Array.isArray(data.booklets)) throw new Error('Ungültige Antwort');
+      remoteSyncActive = true;
+      remoteNextPrintNo = data.nextPrintNo || null;
+      localStorage.setItem(KEYS.SAVED_BOOKLETS, JSON.stringify(data.booklets));
+      return { synced: true, booklets: data.booklets, nextPrintNo: remoteNextPrintNo };
+    } catch {
+      remoteSyncActive = false;
+      return { synced: false, booklets: getSavedBooklets(), nextPrintNo: peekNextPrintNumber() };
+    }
+  }
+
+  async function saveBookletSynced(entry) {
+    try {
+      const res = await fetch('api/booklets.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.ok && data.booklet) {
+        remoteSyncActive = true;
+        remoteNextPrintNo = data.nextPrintNo || null;
+        saveBooklet(data.booklet);
+        return { synced: true, booklet: data.booklet };
+      }
+    } catch {
+      remoteSyncActive = false;
+    }
+    if (!entry.printNo) entry.printNo = nextPrintNumber();
+    saveBooklet(entry);
+    return { synced: false, booklet: entry };
+  }
+
+  async function deleteBookletSynced(id) {
+    deleteBooklet(id);
+    try {
+      await fetch(`api/booklets.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch {
+      // Offline-Fallback: lokal bereits gelöscht
+    }
+    return getSavedBooklets();
+  }
+
   global.SudokuStorage = {
     saveActiveGame,
     loadActiveGame,
@@ -157,5 +214,9 @@
     deleteBooklet,
     nextPrintNumber,
     peekNextPrintNumber,
+    isRemoteSyncActive,
+    syncBookletsFromServer,
+    saveBookletSynced,
+    deleteBookletSynced,
   };
 })(window);

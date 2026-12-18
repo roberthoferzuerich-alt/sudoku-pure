@@ -321,13 +321,13 @@
     }
   }
 
-  function executePrint(currentGame, { solutionsOnly = false } = {}) {
+  async function executePrint(currentGame, { solutionsOnly = false } = {}) {
     if (cachedPuzzles.length === 0) {
       cachedPuzzles = buildPuzzlesForPrint(readOptionsFromUI(), currentGame);
     }
-    // Vergibt automatisch eine fortlaufende Druck-Nummer & sichert das Heft beim Drucken
+    // Vergibt automatisch eine fortlaufende Druck-Nummer (MySQL oder lokal) & sichert das Heft beim Drucken
     if (!currentPrintNo) {
-      saveCurrentBooklet();
+      await saveCurrentBooklet();
     }
     const options = { ...readOptionsFromUI(), solutionsOnly, printNo: currentPrintNo };
     applyDynamicPageStyle(options.paper);
@@ -339,16 +339,13 @@
     }
   }
 
-  function saveCurrentBooklet() {
+  async function saveCurrentBooklet() {
     if (cachedPuzzles.length === 0) return null;
     const options = readOptionsFromUI();
-    if (!currentPrintNo) {
-      currentPrintNo = global.SudokuStorage.nextPrintNumber();
-    }
     const codes = cachedPuzzles.map((g) => global.SudokuQRCodec.encodePuzzle(g, true));
-    const entry = {
+    const draft = {
       id: `bk_${Date.now()}`,
-      printNo: currentPrintNo,
+      printNo: currentPrintNo || null,
       savedAt: new Date().toLocaleString('de-DE'),
       title: (options.title || 'Sudoku Pure – Rätselheft').trim(),
       paper: options.paper,
@@ -359,10 +356,33 @@
       overlaps: cachedPuzzles[0].overlaps || 0,
       codes,
     };
-    global.SudokuStorage.saveBooklet(entry);
+    const res = await global.SudokuStorage.saveBookletSynced(draft);
+    currentPrintNo = res.booklet.printNo;
+    updateSyncBadge();
     updatePreview(null, false);
     renderSavedBooklets();
-    return entry;
+    return res.booklet;
+  }
+
+  function updateSyncBadge() {
+    const badge = document.getElementById('booklet-sync-badge');
+    if (!badge) return;
+    if (global.SudokuStorage.isRemoteSyncActive()) {
+      badge.textContent = '☁️ Pi-MySQL Sync';
+      badge.style.background = 'rgba(22, 163, 74, 0.15)';
+      badge.style.color = '#15803d';
+    } else {
+      badge.textContent = '💾 Lokal';
+      badge.style.background = '';
+      badge.style.color = '';
+    }
+  }
+
+  async function syncBooklets() {
+    await global.SudokuStorage.syncBookletsFromServer();
+    updateSyncBadge();
+    updatePreview(null, false);
+    renderSavedBooklets();
   }
 
   function loadBookletByEntry(entry, { autoPrint = false, solutionsOnly = false } = {}) {
@@ -463,6 +483,7 @@
           <span class="muted-hint">${item.count} Rätsel · ${typeLabel} · ${escapeHtml(item.difficulty)} · ${escapeHtml(item.savedAt)}</span>
         </div>
         <div class="saved-booklet-actions">
+          <button class="btn btn-outline btn-sm" data-act="helper" title="Anti-Spoiler-Helfer (einzelne Felder aufdecken)">🔍 Helfer</button>
           <button class="btn btn-outline btn-sm" data-act="load" title="In Vorschau laden">📂 Laden</button>
           <button class="btn btn-primary btn-sm" data-act="print" title="Erneut leer drucken">🖨️ Leer</button>
           <button class="btn btn-outline btn-sm" data-act="sol" title="Nur Lösungen drucken">🔑</button>
@@ -471,16 +492,175 @@
         </div>
       `;
 
+      row.querySelector('[data-act="helper"]').addEventListener('click', () => openSpoilerFreeHelper(item));
       row.querySelector('[data-act="load"]').addEventListener('click', () => loadBookletByEntry(item));
       row.querySelector('[data-act="print"]').addEventListener('click', () => loadBookletByEntry(item, { autoPrint: true, solutionsOnly: false }));
       row.querySelector('[data-act="sol"]').addEventListener('click', () => loadBookletByEntry(item, { autoPrint: true, solutionsOnly: true }));
       row.querySelector('[data-act="json"]').addEventListener('click', () => exportBookletJson(item));
-      row.querySelector('[data-act="del"]').addEventListener('click', () => {
-        global.SudokuStorage.deleteBooklet(item.id);
+      row.querySelector('[data-act="del"]').addEventListener('click', async () => {
+        await global.SudokuStorage.deleteBookletSynced(item.id);
         renderSavedBooklets();
       });
 
       container.appendChild(row);
+    }
+  }
+
+  /* ========================================================================
+     ANTI-SPOILER-HELFER FÜR PAPIERHEFTE (einzelne Felder per Druck-Nr. aufdecken)
+     ======================================================================== */
+  let helperState = {
+    entry: null,
+    puzzles: [],
+    activeIndex: 0,
+    revealed: {}, // { puzzleIdx: Set<key> }
+  };
+  let onPlayFromHelperCallback = null;
+
+  function openSpoilerFreeHelper(entry) {
+    if (!entry || !Array.isArray(entry.codes) || entry.codes.length === 0) return;
+    const puzzles = [];
+    for (const code of entry.codes) {
+      const dec = global.SudokuQRCodec.decodePuzzle(code);
+      if (!dec) continue;
+      const g = global.MultiSudokuEngine.buildGameFromGivens(
+        dec.overlaps,
+        dec.givensMap,
+        dec.difficulty
+      );
+      if (g) puzzles.push(g);
+    }
+    if (puzzles.length === 0) return;
+
+    helperState = {
+      entry,
+      puzzles,
+      activeIndex: 0,
+      revealed: {},
+    };
+
+    document.getElementById('helper-modal-title').textContent =
+      `🔍 Anti-Spoiler-Helfer · ${entry.printNo || ''} ${entry.title || ''}`.trim();
+    document.getElementById('helper-modal-subtitle').textContent =
+      `${puzzles.length} Rätsel · ${entry.difficulty || ''} · Gesichert am ${entry.savedAt || ''}`;
+
+    renderHelperTabs();
+    renderHelperBoard();
+    document.getElementById('helper-modal').classList.remove('hidden');
+  }
+
+  function renderHelperTabs() {
+    const tabs = document.getElementById('helper-puzzle-tabs');
+    if (!tabs) return;
+    tabs.innerHTML = '';
+    helperState.puzzles.forEach((_, idx) => {
+      const btn = document.createElement('button');
+      btn.className = `chip ${idx === helperState.activeIndex ? 'active' : ''}`;
+      btn.textContent = `Rätsel #${idx + 1}`;
+      btn.addEventListener('click', () => {
+        helperState.activeIndex = idx;
+        renderHelperTabs();
+        renderHelperBoard();
+      });
+      tabs.appendChild(btn);
+    });
+  }
+
+  function renderHelperBoard() {
+    const wrap = document.getElementById('helper-board-wrap');
+    if (!wrap) return;
+    const game = helperState.puzzles[helperState.activeIndex];
+    if (!game) return;
+
+    if (!helperState.revealed[helperState.activeIndex]) {
+      helperState.revealed[helperState.activeIndex] = new Set();
+    }
+    const revSet = helperState.revealed[helperState.activeIndex];
+    const maxDim = Math.max(game.rows, game.cols);
+    const cellSize = Math.max(18, Math.min(38, Math.floor(540 / maxDim)));
+
+    const grid = document.createElement('div');
+    grid.className = 'sudoku-grid multi-grid';
+    grid.style.setProperty('--cell-size', `${cellSize}px`);
+    grid.style.gridTemplateColumns = `repeat(${game.cols}, ${cellSize}px)`;
+    grid.style.gridTemplateRows = `repeat(${game.rows}, ${cellSize}px)`;
+
+    for (let r = 0; r < game.rows; r++) {
+      for (let c = 0; c < game.cols; c++) {
+        const key = `${r},${c}`;
+        const cell = game.cells[key];
+        const el = document.createElement('div');
+        if (!cell) {
+          el.className = 'cell empty-void';
+          grid.appendChild(el);
+          continue;
+        }
+
+        el.className = 'cell';
+        if (cell.subgrids.length > 1) el.classList.add('overlap-cell');
+        for (const sgId of cell.subgrids) {
+          const sg = game.subgrids[sgId];
+          const lr = r - sg.rowOffset;
+          const lc = c - sg.colOffset;
+          if (lr === 0 || lr % 3 === 0) el.classList.add('b-top');
+          if (lr === 8 || lr % 3 === 2) el.classList.add('b-bottom');
+          if (lc === 0 || lc % 3 === 0) el.classList.add('b-left');
+          if (lc === 8 || lc % 3 === 2) el.classList.add('b-right');
+        }
+
+        if (cell.isLocked) {
+          el.classList.add('locked');
+          el.textContent = String(cell.actualValue);
+        } else {
+          const isRev = revSet.has(key);
+          if (isRev) {
+            el.classList.add('helper-revealed');
+            el.textContent = String(cell.actualValue);
+          } else {
+            el.textContent = '';
+          }
+          el.title = isRev ? 'Klicken zum Verstecken' : 'Klicken um genau diese Ziffer aufzudecken';
+          el.addEventListener('click', () => {
+            if (revSet.has(key)) revSet.delete(key);
+            else revSet.add(key);
+            renderHelperBoard();
+          });
+        }
+
+        grid.appendChild(el);
+      }
+    }
+
+    wrap.innerHTML = '';
+    wrap.appendChild(grid);
+  }
+
+  function initHelperModal(onPlayGame) {
+    onPlayFromHelperCallback = onPlayGame;
+    const closeBtn = document.getElementById('btn-helper-close');
+    const hideBtn = document.getElementById('btn-helper-hide-all');
+    const playBtn = document.getElementById('btn-helper-play');
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        document.getElementById('helper-modal').classList.add('hidden');
+      });
+    }
+    if (hideBtn) {
+      hideBtn.addEventListener('click', () => {
+        helperState.revealed[helperState.activeIndex] = new Set();
+        renderHelperBoard();
+      });
+    }
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        const g = helperState.puzzles[helperState.activeIndex];
+        if (!g) return;
+        document.getElementById('helper-modal').classList.add('hidden');
+        if (typeof onPlayFromHelperCallback === 'function') {
+          onPlayFromHelperCallback(g);
+        }
+      });
     }
   }
 
@@ -491,5 +671,8 @@
     saveCurrentBooklet,
     renderSavedBooklets,
     importBookletFile,
+    openSpoilerFreeHelper,
+    initHelperModal,
+    syncBooklets,
   };
 })(window);

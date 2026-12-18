@@ -73,6 +73,7 @@
     if (viewName === 'print') {
       global.PrintStudio.updatePreview(AppState.game, true);
       global.PrintStudio.renderSavedBooklets();
+      global.PrintStudio.syncBooklets();
     }
     if (viewName === 'game' && AppState.game && !AppState.isGameOver) startTimer();
   }
@@ -826,14 +827,17 @@
     document.getElementById('btn-generate-print-preview').addEventListener('click', () => {
       global.PrintStudio.updatePreview(AppState.game, true);
     });
-    document.getElementById('btn-save-booklet').addEventListener('click', () => {
-      const saved = global.PrintStudio.saveCurrentBooklet();
+    document.getElementById('btn-save-booklet').addEventListener('click', async () => {
+      const saved = await global.PrintStudio.saveCurrentBooklet();
       if (saved) {
         const btn = document.getElementById('btn-save-booklet');
         const old = btn.textContent;
-        btn.textContent = '✔ Gesichert!';
-        setTimeout(() => { btn.textContent = old; }, 1400);
+        btn.textContent = `✔ ${saved.printNo} gesichert!`;
+        setTimeout(() => { btn.textContent = old; }, 1600);
       }
+    });
+    document.getElementById('btn-sync-booklets').addEventListener('click', () => {
+      global.PrintStudio.syncBooklets();
     });
     document.getElementById('booklet-import-input').addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) {
@@ -885,6 +889,12 @@
     global.BookletScanner.init((scannedGame) => {
       loadGameIntoState(scannedGame);
     });
+
+    if (global.PrintStudio && global.PrintStudio.initHelperModal) {
+      global.PrintStudio.initHelperModal((game) => {
+        loadGameIntoState(game);
+      });
+    }
 
     if (global.PdfBookletImporter) {
       global.PdfBookletImporter.init((importedGame) => {

@@ -22,7 +22,7 @@ class MultiGameProvider extends ChangeNotifier {
   bool _isWon = false;
   bool _isNotesMode = false;
   int _multiWins = 0;
-  String _webAppUrl = 'http://127.0.0.1:8765';
+  String _webAppUrl = 'https://rhz.internet-box.ch:8085';
 
   final List<Map<String, MultiSudokuCell>> _history = [];
   Set<String> _celebratingKeys = <String>{};
@@ -55,7 +55,8 @@ class MultiGameProvider extends ChangeNotifier {
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     _multiWins = prefs.getInt(_multiWinsKey) ?? 0;
-    _webAppUrl = prefs.getString(_webUrlKey) ?? 'http://127.0.0.1:8765';
+    _webAppUrl =
+        prefs.getString(_webUrlKey) ?? 'https://rhz.internet-box.ch:8085';
 
     final raw = prefs.getString(_activeKey);
     if (raw != null && raw.isNotEmpty) {

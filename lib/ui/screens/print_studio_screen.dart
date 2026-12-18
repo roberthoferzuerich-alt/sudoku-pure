@@ -1,10 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/multi_sudoku_models.dart';
+import '../../providers/multi_game_provider.dart';
+import '../../services/booklet_sync_service.dart';
 import '../../services/multi_sudoku_engine.dart';
 import '../../services/print_service.dart';
 import '../../services/qr_codec.dart';
+import 'spoiler_free_helper_screen.dart';
 
 class PrintStudioScreen extends StatefulWidget {
   final int initialOverlaps;
@@ -40,6 +44,7 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
   bool _includeSolutions = true;
   bool _saveOnPrint = true;
   bool _isPrinting = false;
+  bool _remoteSynced = false;
 
   List<Map<String, dynamic>> _savedBooklets = [];
 
@@ -49,6 +54,22 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
     _overlaps = widget.initialOverlaps;
     _difficulty = widget.initialDifficulty;
     _loadSavedBooklets();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFromPi());
+  }
+
+  Future<void> _syncFromPi() async {
+    final url = context.read<MultiGameProvider>().webAppUrl;
+    final remote = await BookletSyncService.fetchBooklets(url);
+    if (!mounted) return;
+    if (remote != null) {
+      setState(() {
+        _savedBooklets = remote;
+        _remoteSynced = true;
+      });
+      await _persistBooklets();
+    } else {
+      setState(() => _remoteSynced = false);
+    }
   }
 
   @override
@@ -87,16 +108,16 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
 
   Future<String> _saveBookletEntry(List<MultiSudokuGame> puzzles) async {
     final now = DateTime.now();
-    final printNo = await _nextPrintNumber();
     final dateStr =
         '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-    final entry = <String, dynamic>{
+    final draft = <String, dynamic>{
       'id': 'bk_${now.millisecondsSinceEpoch}',
-      'printNo': printNo,
       'title': _titleCtrl.text.trim().isEmpty
           ? 'Sudoku Pure – Rätselheft'
           : _titleCtrl.text.trim(),
+      'paper': _paper.name,
+      'perPage': _perPage,
       'savedAt': dateStr,
       'difficulty': _difficulty,
       'count': puzzles.length,
@@ -107,14 +128,29 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
           .toList(),
     };
 
-    setState(() {
-      _savedBooklets.insert(0, entry);
-      if (_savedBooklets.length > 50) {
-        _savedBooklets = _savedBooklets.sublist(0, 50);
-      }
-    });
+    final url = context.read<MultiGameProvider>().webAppUrl;
+    final remoteSaved = await BookletSyncService.saveBooklet(url, draft);
+    late final Map<String, dynamic> entry;
+    if (remoteSaved != null) {
+      entry = remoteSaved;
+      _remoteSynced = true;
+    } else {
+      draft['printNo'] = await _nextPrintNumber();
+      entry = draft;
+      _remoteSynced = false;
+    }
+
+    if (mounted) {
+      setState(() {
+        _savedBooklets.removeWhere((b) => b['printNo'] == entry['printNo']);
+        _savedBooklets.insert(0, entry);
+        if (_savedBooklets.length > 50) {
+          _savedBooklets = _savedBooklets.sublist(0, 50);
+        }
+      });
+    }
     await _persistBooklets();
-    return printNo;
+    return (entry['printNo'] as String?) ?? '';
   }
 
   Future<void> _startPrint() async {
@@ -188,11 +224,40 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
     }
   }
 
+  void _openHelperForSaved(Map<String, dynamic> entry) {
+    final codes = (entry['codes'] as List<dynamic>).cast<String>();
+    final puzzles = <MultiSudokuGame>[];
+    for (final code in codes) {
+      final dec = SudokuQrCodec.decodePayload(code);
+      if (dec == null) continue;
+      final g = _engine.buildGameFromGivens(
+        dec.overlaps,
+        dec.givensMap,
+        difficulty: dec.difficulty,
+      );
+      if (g != null) puzzles.add(g);
+    }
+    if (puzzles.isEmpty) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SpoilerFreeHelperScreen(
+          title: (entry['title'] as String?) ?? 'Heft',
+          printNo: (entry['printNo'] as String?) ?? '',
+          puzzles: puzzles,
+        ),
+      ),
+    );
+  }
+
   Future<void> _deleteSaved(String id) async {
+    final url = context.read<MultiGameProvider>().webAppUrl;
     setState(() {
       _savedBooklets.removeWhere((b) => b['id'] == id);
     });
     await _persistBooklets();
+    await BookletSyncService.deleteBooklet(url, id);
   }
 
   @override
@@ -370,9 +435,28 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
-              '📚 Gesicherte Hefte (nach Druck-Nr. wiederfinden)',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    '📚 Gesicherte Hefte',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                Chip(
+                  label: Text(
+                    _remoteSynced ? '☁️ Pi-MySQL' : '💾 Lokal',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+                IconButton(
+                  tooltip: 'Mit Pi-MySQL synchronisieren',
+                  icon: const Icon(Icons.sync, size: 20),
+                  onPressed: _syncFromPi,
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             TextField(
@@ -418,6 +502,11 @@ class _PrintStudioScreenState extends State<PrintStudioScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          tooltip: 'Anti-Spoiler-Helfer (einzelne Felder aufdecken)',
+                          icon: const Icon(Icons.search, color: Colors.green),
+                          onPressed: () => _openHelperForSaved(entry),
+                        ),
                         IconButton(
                           tooltip: 'Erneut leer drucken (ohne Lösungen)',
                           icon: const Icon(Icons.print, color: Colors.blue),

@@ -1095,6 +1095,49 @@ html, body {
 }
 .modal-actions { display: flex; gap: 10px; justify-content: center; }
 
+.helper-modal-card {
+  max-width: 760px;
+  width: 96%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 20px;
+}
+
+.helper-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.helper-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.helper-board-wrap {
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  flex: 1;
+}
+
+.cell.helper-revealed {
+  background: rgba(22, 163, 74, 0.16) !important;
+  color: var(--success) !important;
+  font-weight: 800;
+}
+
 /* Mobile Bottom Nav */
 .mobile-bottom-nav {
   display: none;

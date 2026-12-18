@@ -512,11 +512,17 @@
 
               <div class="saved-booklets-box">
                 <div class="saved-booklets-header">
-                  <strong>📚 Gesicherte Hefte (nach Druck-Nr. wiederfinden)</strong>
-                  <label class="btn btn-outline btn-sm file-btn">
-                    ⬆ JSON laden
-                    <input type="file" id="booklet-import-input" accept="application/json,.json" hidden>
-                  </label>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong>📚 Gesicherte Hefte</strong>
+                    <span id="booklet-sync-badge" class="badge-pill">💾 Lokal</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button id="btn-sync-booklets" class="btn btn-outline btn-sm" type="button" title="Mit Pi-MySQL synchronisieren">🔄 Sync</button>
+                    <label class="btn btn-outline btn-sm file-btn">
+                      ⬆ JSON laden
+                      <input type="file" id="booklet-import-input" accept="application/json,.json" hidden>
+                    </label>
+                  </div>
                 </div>
                 <input type="text" id="booklet-search-input" class="text-input" placeholder="🔍 Nach Nummer (#001) oder Titel suchen..." style="margin-bottom:10px;">
                 <div id="saved-booklets-list" class="saved-booklets-list"></div>
@@ -704,6 +710,28 @@
           <button id="modal-btn-home" class="btn btn-outline">Hauptmenü</button>
           <button id="modal-btn-new" class="btn btn-primary">Neues Spiel</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Anti-Spoiler Helper Modal (Papierheft-Helfer per Druck-Nr.) -->
+    <div id="helper-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+      <div class="modal-card helper-modal-card">
+        <div class="helper-modal-header">
+          <div>
+            <h2 id="helper-modal-title" style="margin:0;font-size:1.2rem;">🔍 Anti-Spoiler-Helfer</h2>
+            <small id="helper-modal-subtitle" class="muted-hint"></small>
+          </div>
+          <button id="btn-helper-close" class="icon-btn" title="Schließen">✕</button>
+        </div>
+        <div class="helper-toolbar">
+          <div id="helper-puzzle-tabs" class="chip-group"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="btn-helper-hide-all" class="btn btn-outline btn-sm">🙈 Alle verstecken</button>
+            <button id="btn-helper-play" class="btn btn-success btn-sm">▶ Digital spielen</button>
+          </div>
+        </div>
+        <p class="muted-hint" style="margin:6px 0 10px;">Tippe auf ein leeres Feld, um <strong>nur diese eine Ziffer</strong> aufzudecken (nochmal tippen zum Verstecken).</p>
+        <div id="helper-board-wrap" class="helper-board-wrap"></div>
       </div>
     </div>
 
