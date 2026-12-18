@@ -182,16 +182,52 @@ class _MultiGameScreenState extends State<MultiGameScreen> {
                 IconButton(
                   tooltip: 'Drucken',
                   icon: const Icon(Icons.print),
-                  onPressed: () => PrintService.printBooklet(
-                    puzzles: [game],
-                    paper: PrintPaperOption.a4Portrait,
-                    perPage: 1,
-                    title: 'Sudoku Pure – ${game.title}',
-                    includeQr: true,
-                    includeCover: false,
-                    includeSolutions: false,
-                    onlyGivens: false,
-                  ),
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      builder: (ctx) => SafeArea(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.print),
+                              title: const Text('Ohne Lösungsseite drucken'),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                PrintService.printBooklet(
+                                  puzzles: [game],
+                                  paper: PrintPaperOption.a4Portrait,
+                                  perPage: 1,
+                                  title: 'Sudoku Pure – ${game.title}',
+                                  includeQr: true,
+                                  includeCover: false,
+                                  includeSolutions: false,
+                                  onlyGivens: false,
+                                );
+                              },
+                            ),
+                            ListTile(
+                              leading: const Icon(Icons.key),
+                              title: const Text('Mit Lösungsseite drucken'),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                PrintService.printBooklet(
+                                  puzzles: [game],
+                                  paper: PrintPaperOption.a4Portrait,
+                                  perPage: 1,
+                                  title: 'Sudoku Pure – ${game.title}',
+                                  includeQr: true,
+                                  includeCover: false,
+                                  includeSolutions: true,
+                                  onlyGivens: false,
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

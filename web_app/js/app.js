@@ -826,6 +826,14 @@
     document.getElementById('btn-execute-print').addEventListener('click', () => {
       global.PrintStudio.executePrint(AppState.game);
     });
+    document.getElementById('btn-print-solutions-only').addEventListener('click', () => {
+      global.PrintStudio.executePrint(AppState.game, { solutionsOnly: true });
+    });
+    document.getElementById('btn-toggle-solutions').addEventListener('click', () => {
+      const cb = document.getElementById('print-include-solutions');
+      cb.checked = !cb.checked;
+      global.PrintStudio.updatePreview(AppState.game, false);
+    });
 
     // Stats reset
     document.getElementById('btn-reset-stats').addEventListener('click', () => {

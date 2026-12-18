@@ -108,7 +108,7 @@
     const todayStr = new Date().toLocaleDateString('de-DE');
 
     // 1. Optionales Deckblatt
-    if (options.includeCover && puzzles.length >= 1) {
+    if (options.includeCover && !options.solutionsOnly && puzzles.length >= 1) {
       const first = puzzles[0];
       const modeDesc = first.mode === 'multi'
         ? `Multi-Sudoku · ${first.overlaps} Verschachtelung${first.overlaps > 1 ? 'en' : ''} (${first.subgrids.length} Sudokus)`
@@ -142,7 +142,7 @@
         : Math.floor(baseMaxPx * 0.44);
 
     // 2. Rätselseiten
-    const totalPuzzlePages = Math.ceil(puzzles.length / perPage);
+    const totalPuzzlePages = options.solutionsOnly ? 0 : Math.ceil(puzzles.length / perPage);
     for (let p = 0; p < totalPuzzlePages; p++) {
       const slice = puzzles.slice(p * perPage, (p + 1) * perPage);
       let cardsHtml = '';
@@ -205,7 +205,7 @@
     }
 
     // 3. Optionale Lösungsseiten (kompakt: 2 pro Seite bei Multi, 4 pro Seite bei Klassisch)
-    if (options.includeSolutions) {
+    if (options.includeSolutions || options.solutionsOnly) {
       const solPerPage = puzzles[0] && puzzles[0].mode === 'multi' ? 2 : 4;
       const solPages = Math.ceil(puzzles.length / solPerPage);
       const solMaxPx = Math.floor(baseMaxPx * (solPerPage === 4 ? 0.42 : 0.50));
@@ -309,12 +309,16 @@
     const preview = buildBookletHtml(cachedPuzzles, options, true);
     const previewEl = document.getElementById('print-preview-content');
     const pageBadge = document.getElementById('print-page-count-badge');
+    const solToggleBtn = document.getElementById('btn-toggle-solutions');
     if (previewEl) previewEl.innerHTML = preview.html;
     if (pageBadge) pageBadge.textContent = `${preview.pageCount} Seite${preview.pageCount === 1 ? '' : 'n'}`;
+    if (solToggleBtn) {
+      solToggleBtn.textContent = options.includeSolutions ? '👁 Lösungen: Ein' : '🙈 Lösungen: Aus';
+    }
   }
 
-  function executePrint(currentGame) {
-    const options = readOptionsFromUI();
+  function executePrint(currentGame, { solutionsOnly = false } = {}) {
+    const options = { ...readOptionsFromUI(), solutionsOnly };
     if (cachedPuzzles.length === 0) {
       cachedPuzzles = buildPuzzlesForPrint(options, currentGame);
     }

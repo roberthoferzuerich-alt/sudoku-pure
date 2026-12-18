@@ -504,15 +504,19 @@
               </div>
 
               <div class="action-row">
-                <button id="btn-generate-print-preview" class="btn btn-secondary">🔄 Vorschau aktualisieren</button>
-                <button id="btn-execute-print" class="btn btn-primary btn-lg">🖨️ Drucken / Als PDF speichern</button>
+                <button id="btn-generate-print-preview" class="btn btn-secondary">🔄 Neue Rätsel</button>
+                <button id="btn-execute-print" class="btn btn-primary btn-lg">🖨️ Drucken / Als PDF</button>
+                <button id="btn-print-solutions-only" class="btn btn-outline btn-sm">🔑 Nur Lösungen drucken</button>
               </div>
             </div>
 
             <div class="print-preview-panel">
               <div class="preview-bar">
                 <span>Live-Druckvorschau</span>
-                <span id="print-page-count-badge" class="badge-pill">0 Seiten</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <button id="btn-toggle-solutions" class="btn btn-outline btn-sm" type="button">👁 Lösungen: Ein</button>
+                  <span id="print-page-count-badge" class="badge-pill">0 Seiten</span>
+                </div>
               </div>
               <div id="print-preview-scroll" class="print-preview-scroll">
                 <div id="print-preview-content" class="print-preview-content"></div>
