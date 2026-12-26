@@ -11,7 +11,29 @@
     THEME: 'sudoku_pure_theme_v2',
     SAVED_BOOKLETS: 'sudoku_pure_saved_booklets_v1',
     PRINT_COUNTER: 'sudoku_pure_print_counter_v1',
+    SETTINGS: 'sudoku_pure_settings_v1',
   };
+
+  function defaultSettings() {
+    return {
+      gridSize: 9,          // 4, 6, 9, 12, 16
+      variant: 'classic',   // 'classic', 'diagonal', 'hyper'
+      maxErrors: 3,         // 3, 5, 0 (= unbegrenzt)
+      highlightErrors: true,
+      showTimer: true,
+    };
+  }
+
+  function getSettings() {
+    const stored = safeParse(localStorage.getItem(KEYS.SETTINGS), null);
+    return { ...defaultSettings(), ...(stored || {}) };
+  }
+
+  function saveSettings(partial) {
+    const merged = { ...getSettings(), ...(partial || {}) };
+    localStorage.setItem(KEYS.SETTINGS, JSON.stringify(merged));
+    return merged;
+  }
 
   function defaultStats() {
     return {
@@ -218,5 +240,7 @@
     syncBookletsFromServer,
     saveBookletSynced,
     deleteBookletSynced,
+    getSettings,
+    saveSettings,
   };
 })(window);

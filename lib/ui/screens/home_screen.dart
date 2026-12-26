@@ -8,6 +8,7 @@ import 'game_screen.dart';
 import 'multi_sudoku_setup_screen.dart';
 import 'print_studio_screen.dart';
 import 'profile_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,6 +34,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'Einstellungen & Sudoku-Varianten',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => _open(const SettingsScreen()),
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
@@ -149,6 +155,13 @@ class _HomeScreenState extends State<HomeScreen> {
               childAspectRatio: 1.25,
               children: [
                 _buildMenuTile(
+                  icon: Icons.tune_rounded,
+                  color: Colors.blue.shade700,
+                  title: 'Varianten',
+                  subtitle: '4×4, 6×6, 12×12, 16×16, X',
+                  onTap: () => _open(const SettingsScreen()),
+                ),
+                _buildMenuTile(
                   icon: Icons.grid_view_rounded,
                   color: Colors.indigo,
                   title: 'Multi-Sudoku',
@@ -230,6 +243,14 @@ class _HomeScreenState extends State<HomeScreen> {
             leading: const Icon(Icons.home_outlined),
             title: const Text('Start'),
             onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune_outlined),
+            title: const Text('Einstellungen & Varianten (4×4–16×16)'),
+            onTap: () {
+              Navigator.pop(context);
+              _open(const SettingsScreen());
+            },
           ),
           ListTile(
             leading: const Icon(Icons.grid_view_rounded),

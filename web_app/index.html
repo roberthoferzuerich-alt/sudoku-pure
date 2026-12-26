@@ -43,6 +43,9 @@
 
       <div class="header-actions">
         <button id="btn-pwa-install" class="btn btn-primary btn-sm hidden" title="Als App installieren">📲 Installieren</button>
+        <button id="btn-settings" class="icon-btn" title="Einstellungen &amp; Sudoku-Varianten" aria-label="Einstellungen">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
         <button id="btn-theme" class="icon-btn" title="Design wechseln (Hell/Dunkel)" aria-label="Design wechseln">
           <span id="theme-icon">🌙</span>
         </button>
@@ -80,7 +83,10 @@
               <span>▶</span> Fortsetzen
             </button>
             <button id="btn-new-classic" class="btn btn-success btn-lg">
-              <span>＋</span> Neues Spiel (9×9)
+              <span>＋</span> Neues Spiel (<span id="home-variant-label">9×9</span>)
+            </button>
+            <button id="btn-open-settings-home" class="btn btn-outline btn-lg">
+              <span>⚙️</span> Varianten
             </button>
           </div>
           <p id="saved-game-hint" class="muted-hint"></p>
@@ -674,6 +680,62 @@
 
             <h3>5. Statistik &amp; Design</h3>
             <p>Alle Siege, Multi-Sudoku-Abschlüsse, Gesamtpunkte und Bestzeiten werden lokal im Browser gespeichert. Über das Mond/Sonne-Symbol oben rechts wechselst du jederzeit zwischen Hell- und Dunkelmodus.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8b. EINSTELLUNGEN & VARIANTEN VIEW -->
+      <section id="view-settings" class="view">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>⚙️ Einstellungen &amp; Sudoku-Varianten</h2>
+            <p>Wähle die Gittergröße, Sonderregeln und deine persönlichen Spiel-Optionen für das Standard-Sudoku.</p>
+          </div>
+
+          <div class="settings-grid">
+            <div class="control-block">
+              <span class="picker-label">1. Gittergröße wählen:</span>
+              <div class="chip-group" id="settings-size-chips">
+                <button class="chip" type="button" data-grid-size="4">4×4 Mini</button>
+                <button class="chip" type="button" data-grid-size="6">6×6 Kompakt</button>
+                <button class="chip active" type="button" data-grid-size="9">9×9 Klassisch</button>
+                <button class="chip" type="button" data-grid-size="12">12×12 Super</button>
+                <button class="chip" type="button" data-grid-size="16">16×16 Hexadoku</button>
+              </div>
+              <small id="settings-size-hint" class="muted-hint">9×9 Gitter mit 3×3-Blöcken und Ziffern 1–9.</small>
+            </div>
+
+            <div class="control-block">
+              <span class="picker-label">2. Regel-Variante:</span>
+              <div class="chip-group" id="settings-variant-chips">
+                <button class="chip active" type="button" data-variant="classic">Klassisch</button>
+                <button class="chip" type="button" data-variant="diagonal">✕ Diagonal (Sudoku-X)</button>
+                <button class="chip" type="button" data-variant="hyper">⊞ Hyper (Windoku)</button>
+              </div>
+              <small id="settings-variant-hint" class="muted-hint">Standard-Regeln: Jede Zahl 1× pro Zeile, Spalte und Block.</small>
+            </div>
+
+            <div class="control-block">
+              <span class="picker-label">3. Fehler-Limit:</span>
+              <div class="chip-group" id="settings-errors-chips">
+                <button class="chip active" type="button" data-max-errors="3">3 Fehler (Standard)</button>
+                <button class="chip" type="button" data-max-errors="5">5 Fehler</button>
+                <button class="chip" type="button" data-max-errors="0">∞ Unbegrenzt (Entspannt)</button>
+              </div>
+            </div>
+
+            <div class="control-block">
+              <span class="picker-label">4. Anzeige &amp; Hilfen:</span>
+              <div class="checkbox-list">
+                <label class="check-item"><input type="checkbox" id="setting-highlight-errors" checked> Falsche Eingaben sofort rot markieren</label>
+                <label class="check-item"><input type="checkbox" id="setting-show-timer" checked> Spielzeit (Timer) im Spiel anzeigen</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-row" style="margin-top:16px;">
+            <button id="btn-settings-start-game" class="btn btn-success btn-lg">▶ Neues Spiel mit dieser Variante starten</button>
+            <button id="btn-settings-back-home" class="btn btn-outline">Zurück zum Start</button>
           </div>
         </div>
       </section>

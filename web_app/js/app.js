@@ -70,6 +70,7 @@
     // View-spezifische Aktualisierungen
     if (viewName === 'home') updateHomeHints();
     if (viewName === 'multi-setup') updateMultiSetupUI();
+    if (viewName === 'settings') renderSettingsView();
     if (viewName === 'profile') renderStatsView();
     if (viewName === 'print') {
       global.PrintStudio.updatePreview(AppState.game, true);
@@ -88,16 +89,64 @@
      HOME & MULTI-SUDOKU SETUP
      ======================================================================== */
   function updateHomeHints() {
+    const settings = global.SudokuStorage.getSettings();
+    const labelEl = document.getElementById('home-variant-label');
+    if (labelEl) {
+      const varShort = settings.variant === 'diagonal'
+        ? ' X'
+        : settings.variant === 'hyper' && settings.gridSize === 9
+          ? ' Hyper'
+          : '';
+      labelEl.textContent = `${settings.gridSize}×${settings.gridSize}${varShort}`;
+    }
+
     const savedClassic = global.SudokuStorage.loadActiveGame('classic');
     const continueBtn = document.getElementById('btn-continue-classic');
     const hint = document.getElementById('saved-game-hint');
 
     if (savedClassic && !savedClassic.isGameOver) {
       continueBtn.disabled = false;
-      hint.textContent = `Gespeichertes Spiel: ${savedClassic.game.difficulty} · Zeit ${formatTime(savedClassic.secondsElapsed)} · Fehler ${savedClassic.errors}/${savedClassic.maxErrors}`;
+      const errText = savedClassic.maxErrors > 0 ? `${savedClassic.errors}/${savedClassic.maxErrors}` : `${savedClassic.errors}`;
+      hint.textContent = `Gespeichertes Spiel: ${savedClassic.game.title || '9×9'} (${savedClassic.game.difficulty}) · Zeit ${formatTime(savedClassic.secondsElapsed)} · Fehler ${errText}`;
     } else {
       continueBtn.disabled = true;
-      hint.textContent = 'Kein aktives 9×9-Spiel gespeichert – starte einfach ein neues Spiel.';
+      hint.textContent = `Aktive Variante: ${settings.gridSize}×${settings.gridSize} (${settings.variant === 'diagonal' ? 'Diagonal-X' : settings.variant === 'hyper' ? 'Hyper/Windoku' : 'Klassisch'}) – ändere sie jederzeit unter ⚙️ Varianten.`;
+    }
+  }
+
+  function renderSettingsView() {
+    const s = global.SudokuStorage.getSettings();
+    document.querySelectorAll('#settings-size-chips .chip').forEach((c) => {
+      c.classList.toggle('active', parseInt(c.getAttribute('data-grid-size'), 10) === s.gridSize);
+    });
+    document.querySelectorAll('#settings-variant-chips .chip').forEach((c) => {
+      const v = c.getAttribute('data-variant');
+      const disabled = (v === 'hyper' && s.gridSize !== 9) || (v === 'diagonal' && s.gridSize >= 12);
+      c.disabled = disabled;
+      c.style.opacity = disabled ? '0.45' : '1';
+      c.classList.toggle('active', v === s.variant);
+    });
+    document.querySelectorAll('#settings-errors-chips .chip').forEach((c) => {
+      c.classList.toggle('active', parseInt(c.getAttribute('data-max-errors'), 10) === s.maxErrors);
+    });
+
+    const hlEl = document.getElementById('setting-highlight-errors');
+    const tmEl = document.getElementById('setting-show-timer');
+    if (hlEl) hlEl.checked = !!s.highlightErrors;
+    if (tmEl) tmEl.checked = !!s.showTimer;
+
+    const sizeCfg = global.SudokuEngine.getSizeConfig(s.gridSize);
+    const sizeHint = document.getElementById('settings-size-hint');
+    if (sizeHint) {
+      sizeHint.textContent = `${sizeCfg.label} · Zeichen: ${sizeCfg.symbols.join(', ')}`;
+    }
+    const varHint = document.getElementById('settings-variant-hint');
+    if (varHint) {
+      varHint.textContent = s.variant === 'diagonal'
+        ? 'Diagonal-Sudoku (Sudoku-X): Auch beide Hauptdiagonalen (lila getönt) enthalten jedes Zeichen genau einmal.'
+        : s.variant === 'hyper'
+          ? 'Hyper-Sudoku (Windoku, nur 9×9): 4 zusätzliche grün getönte 3×3-Fenster müssen jeweils 1–9 enthalten.'
+          : 'Standard-Regeln: Jedes Zeichen 1× pro Zeile, Spalte und Block.';
     }
   }
 
@@ -166,10 +215,13 @@
 
   function loadGameIntoState(game, restored = null) {
     stopTimer();
+    const settings = global.SudokuStorage.getSettings();
     AppState.game = game;
     AppState.selectedKey = null;
     AppState.errors = restored ? restored.errors : 0;
-    AppState.maxErrors = game.mode === 'multi' ? 5 : 3;
+    AppState.maxErrors = restored && restored.maxErrors !== undefined
+      ? restored.maxErrors
+      : (game.mode === 'multi' ? 5 : settings.maxErrors);
     AppState.secondsElapsed = restored ? restored.secondsElapsed : 0;
     AppState.score = restored ? restored.score : 0;
     AppState.isGameOver = restored ? !!restored.isGameOver : false;
@@ -189,7 +241,11 @@
   }
 
   function startNewClassicGame(difficulty = AppState.homeDifficulty) {
-    const game = global.SudokuEngine.generateClassicGame(difficulty);
+    const s = global.SudokuStorage.getSettings();
+    const game = global.SudokuEngine.generateClassicGame(difficulty, {
+      size: s.gridSize,
+      variant: s.variant,
+    });
     loadGameIntoState(game);
   }
 
@@ -258,6 +314,31 @@
     if (!cell) return [];
     const peerSet = new Set();
 
+    if (g.mode === 'classic' && (g.size || 9) !== 9) {
+      const size = g.size;
+      const boxR = g.boxR || 3;
+      const boxC = g.boxC || 3;
+      const br = Math.floor(cell.row / boxR) * boxR;
+      const bc = Math.floor(cell.col / boxC) * boxC;
+      for (let i = 0; i < size; i++) {
+        peerSet.add(`${cell.row},${i}`);
+        peerSet.add(`${i},${cell.col}`);
+      }
+      for (let r = br; r < br + boxR; r++) {
+        for (let c = bc; c < bc + boxC; c++) peerSet.add(`${r},${c}`);
+      }
+      if (g.variant === 'diagonal') {
+        if (cell.row === cell.col) {
+          for (let i = 0; i < size; i++) peerSet.add(`${i},${i}`);
+        }
+        if (cell.row + cell.col === size - 1) {
+          for (let i = 0; i < size; i++) peerSet.add(`${i},${size - 1 - i}`);
+        }
+      }
+      peerSet.delete(key);
+      return Array.from(peerSet);
+    }
+
     for (const sgId of cell.subgrids) {
       const sg = g.subgrids[sgId];
       const lr = cell.row - sg.rowOffset;
@@ -271,6 +352,26 @@
         peerSet.add(`${sg.rowOffset + br + Math.floor(i / 3)},${sg.colOffset + bc + (i % 3)}`);
       }
     }
+
+    if (g.mode === 'classic' && g.variant === 'diagonal') {
+      if (cell.row === cell.col) {
+        for (let i = 0; i < 9; i++) peerSet.add(`${i},${i}`);
+      }
+      if (cell.row + cell.col === 8) {
+        for (let i = 0; i < 9; i++) peerSet.add(`${i},${8 - i}`);
+      }
+    }
+
+    if (g.mode === 'classic' && g.variant === 'hyper') {
+      const wi = global.SudokuEngine.getHyperWindowIndex(cell.row, cell.col);
+      if (wi !== -1) {
+        const w = global.SudokuEngine.HYPER_WINDOWS[wi];
+        for (let r = w.r0; r < w.r0 + 3; r++) {
+          for (let c = w.c0; c < w.c0 + 3; c++) peerSet.add(`${r},${c}`);
+        }
+      }
+    }
+
     peerSet.delete(key);
     return Array.from(peerSet);
   }
@@ -356,7 +457,7 @@
     } else {
       if (value !== 0 && value !== cell.actualValue) {
         AppState.errors += 1;
-        if (AppState.errors >= AppState.maxErrors) {
+        if (AppState.maxErrors > 0 && AppState.errors >= AppState.maxErrors) {
           AppState.isGameOver = true;
           AppState.isWon = false;
           stopTimer();
@@ -421,6 +522,7 @@
     const g = AppState.game;
     const cell = g.cells[key];
     if (!cell || isCellSolved(cell)) return [];
+    const maxVal = g.mode === 'classic' ? (g.size || 9) : 9;
     const used = new Set();
     for (const pk of getPeerKeys(key)) {
       const p = g.cells[pk];
@@ -429,7 +531,7 @@
       if (v) used.add(v);
     }
     const cands = [];
-    for (let n = 1; n <= 9; n++) {
+    for (let n = 1; n <= maxVal; n++) {
       if (!used.has(n)) cands.push(n);
     }
     return cands;
@@ -617,11 +719,13 @@
     if (!g) return;
 
     document.getElementById('game-mode-title').textContent =
-      g.mode === 'multi' ? `Multi-Sudoku · ${g.title}` : 'Sudoku Pure (9×9)';
+      g.mode === 'multi'
+        ? `Multi-Sudoku · ${g.title}`
+        : `Sudoku Pure · ${g.title || '9×9'}`;
     document.getElementById('game-difficulty-badge').textContent = g.difficulty;
 
     document.querySelectorAll('.multi-only').forEach((el) => {
-      el.classList.toggle('hidden', g.mode !== 'multi');
+      el.classList.toggle('hidden', g.mode !== 'multi' && (g.size || 9) < 12);
     });
 
     updateStatusBar();
@@ -631,12 +735,16 @@
   }
 
   function updateStatusBar() {
+    const settings = global.SudokuStorage.getSettings();
     const errEl = document.getElementById('stat-errors');
-    errEl.innerHTML = `Fehler: <strong>${AppState.errors}/${AppState.maxErrors}</strong>`;
+    const errMax = AppState.maxErrors > 0 ? `/${AppState.maxErrors}` : ' (∞)';
+    errEl.innerHTML = `Fehler: <strong>${AppState.errors}${errMax}</strong>`;
     errEl.classList.toggle('has-error', AppState.errors > 0);
 
     document.getElementById('stat-score').innerHTML = `Punkte: <strong>${AppState.score}</strong>`;
-    document.getElementById('stat-timer').innerHTML = `⏱ <strong>${formatTime(AppState.secondsElapsed)}</strong>`;
+    const timerEl = document.getElementById('stat-timer');
+    timerEl.classList.toggle('hidden', !settings.showTimer);
+    timerEl.innerHTML = `⏱ <strong>${formatTime(AppState.secondsElapsed)}</strong>`;
   }
 
   function updateToolButtons() {
@@ -647,7 +755,9 @@
   function computeCellSize(game) {
     const vw = Math.min(window.innerWidth - 36, 860);
     if (game.mode === 'classic') {
-      return Math.max(34, Math.min(54, Math.floor(vw / 9)));
+      const sz = game.size || 9;
+      const maxPx = sz <= 6 ? 68 : sz === 9 ? 54 : sz === 12 ? 42 : 34;
+      return Math.max(24, Math.min(maxPx, Math.floor(vw / sz)));
     }
     const maxDim = Math.max(game.rows, game.cols);
     return Math.max(22, Math.min(34, Math.floor(vw / maxDim)));
@@ -689,9 +799,18 @@
         if (cell.subgrids.length > 1) el.classList.add('overlap-cell');
         if (cell.isLocked) el.classList.add('locked');
 
+        const settings = global.SudokuStorage.getSettings();
+        const gSize = g.mode === 'classic' ? (g.size || 9) : 9;
         const displayVal = cell.isLocked ? cell.actualValue : cell.userValue;
-        const isWrong = !cell.isLocked && cell.userValue !== null && cell.userValue !== cell.actualValue;
+        const isWrong = settings.highlightErrors && !cell.isLocked && cell.userValue !== null && cell.userValue !== cell.actualValue;
         if (isWrong) el.classList.add('wrong');
+
+        if (g.mode === 'classic' && g.variant === 'diagonal' && (r === c || r + c === gSize - 1)) {
+          el.classList.add('diagonal-cell');
+        }
+        if (g.mode === 'classic' && g.variant === 'hyper' && global.SudokuEngine.getHyperWindowIndex(r, c) !== -1) {
+          el.classList.add('hyper-cell');
+        }
 
         if (AppState.selectedKey === key) {
           el.classList.add('selected');
@@ -709,26 +828,35 @@
           else if (AppState.activeHint.regionKeys.has(key)) el.classList.add('hint-region');
         }
 
-        // 3x3 Block-Ränder für alle zugehörigen Subgrids
-        for (const sgId of cell.subgrids) {
-          const sg = g.subgrids[sgId];
-          const lr = r - sg.rowOffset;
-          const lc = c - sg.colOffset;
-          if (lr === 0 || lr % 3 === 0) el.classList.add('b-top');
-          if (lr === 8 || lr % 3 === 2) el.classList.add('b-bottom');
-          if (lc === 0 || lc % 3 === 0) el.classList.add('b-left');
-          if (lc === 8 || lc % 3 === 2) el.classList.add('b-right');
+        // Block-Ränder (dynamisch für 4x4, 6x6, 9x9, 12x12, 16x16 & Multi-Sudoku)
+        if (g.mode === 'classic' && gSize !== 9) {
+          const boxR = g.boxR || 3;
+          const boxC = g.boxC || 3;
+          if (r === 0 || r % boxR === 0) el.classList.add('b-top');
+          if (r === gSize - 1 || r % boxR === boxR - 1) el.classList.add('b-bottom');
+          if (c === 0 || c % boxC === 0) el.classList.add('b-left');
+          if (c === gSize - 1 || c % boxC === boxC - 1) el.classList.add('b-right');
+        } else {
+          for (const sgId of cell.subgrids) {
+            const sg = g.subgrids[sgId];
+            const lr = r - sg.rowOffset;
+            const lc = c - sg.colOffset;
+            if (lr === 0 || lr % 3 === 0) el.classList.add('b-top');
+            if (lr === 8 || lr % 3 === 2) el.classList.add('b-bottom');
+            if (lc === 0 || lc % 3 === 0) el.classList.add('b-left');
+            if (lc === 8 || lc % 3 === 2) el.classList.add('b-right');
+          }
         }
 
         if (displayVal) {
-          el.textContent = String(displayVal);
+          el.textContent = global.SudokuEngine.valueToSymbol(displayVal, gSize);
         } else if (cell.notes && cell.notes.length > 0) {
           const notesWrap = document.createElement('div');
           notesWrap.className = 'notes-grid';
-          for (let n = 1; n <= 9; n++) {
+          for (let n = 1; n <= Math.min(9, gSize); n++) {
             const nd = document.createElement('span');
             nd.className = 'note-digit';
-            nd.textContent = cell.notes.includes(n) ? String(n) : '';
+            nd.textContent = cell.notes.includes(n) ? global.SudokuEngine.valueToSymbol(n, gSize) : '';
             notesWrap.appendChild(nd);
           }
           el.appendChild(notesWrap);
@@ -765,14 +893,18 @@
   function renderNumberPad() {
     const pad = document.getElementById('number-pad');
     if (!pad) return;
+    const g = AppState.game;
+    const maxVal = g && g.mode === 'classic' ? (g.size || 9) : 9;
+    pad.style.gridTemplateColumns = `repeat(${maxVal <= 9 ? maxVal : (maxVal === 12 ? 6 : 8)}, 1fr)`;
     pad.innerHTML = '';
 
-    for (let n = 1; n <= 9; n++) {
+    for (let n = 1; n <= maxVal; n++) {
       const rem = getRemainingCount(n);
       const completed = rem <= 0;
+      const sym = global.SudokuEngine.valueToSymbol(n, maxVal);
       const btn = document.createElement('button');
       btn.className = `num-btn ${completed ? 'completed' : ''}`;
-      btn.innerHTML = `<span class="num-digit">${n}</span><span class="num-rem">${completed ? '✔' : rem}</span>`;
+      btn.innerHTML = `<span class="num-digit">${sym}</span><span class="num-rem">${completed ? '✔' : rem}</span>`;
       btn.addEventListener('click', () => setNumber(n));
       pad.appendChild(btn);
     }
@@ -821,7 +953,16 @@
     }
 
     if (e.key >= '1' && e.key <= '9') {
-      setNumber(parseInt(e.key, 10));
+      const val = parseInt(e.key, 10);
+      const maxVal = AppState.game.mode === 'classic' ? (AppState.game.size || 9) : 9;
+      if (val <= maxVal) setNumber(val);
+      return;
+    }
+
+    const upper = e.key.toUpperCase();
+    if (AppState.game.mode === 'classic' && (AppState.game.size || 9) >= 12 && upper >= 'A' && upper <= 'G') {
+      const val = 10 + (upper.charCodeAt(0) - 65);
+      if (val <= AppState.game.size) setNumber(val);
       return;
     }
 
@@ -878,6 +1019,52 @@
     document.getElementById('brand-home').addEventListener('click', () => navigateTo('home'));
     document.getElementById('btn-help').addEventListener('click', () => navigateTo('help'));
     document.getElementById('btn-about').addEventListener('click', () => navigateTo('about'));
+    document.getElementById('btn-settings').addEventListener('click', () => navigateTo('settings'));
+    document.getElementById('btn-open-settings-home').addEventListener('click', () => navigateTo('settings'));
+
+    // Settings View Events
+    document.querySelectorAll('#settings-size-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const size = parseInt(chip.getAttribute('data-grid-size'), 10) || 9;
+        const cur = global.SudokuStorage.getSettings();
+        let variant = cur.variant;
+        if (variant === 'hyper' && size !== 9) variant = 'classic';
+        if (variant === 'diagonal' && size >= 12) variant = 'classic';
+        global.SudokuStorage.saveSettings({ gridSize: size, variant });
+        renderSettingsView();
+        updateHomeHints();
+      });
+    });
+
+    document.querySelectorAll('#settings-variant-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (chip.disabled) return;
+        const variant = chip.getAttribute('data-variant') || 'classic';
+        global.SudokuStorage.saveSettings({ variant });
+        renderSettingsView();
+        updateHomeHints();
+      });
+    });
+
+    document.querySelectorAll('#settings-errors-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const maxErrors = parseInt(chip.getAttribute('data-max-errors'), 10);
+        global.SudokuStorage.saveSettings({ maxErrors: isNaN(maxErrors) ? 3 : maxErrors });
+        renderSettingsView();
+      });
+    });
+
+    document.getElementById('setting-highlight-errors').addEventListener('change', (e) => {
+      global.SudokuStorage.saveSettings({ highlightErrors: e.target.checked });
+    });
+    document.getElementById('setting-show-timer').addEventListener('change', (e) => {
+      global.SudokuStorage.saveSettings({ showTimer: e.target.checked });
+    });
+
+    document.getElementById('btn-settings-start-game').addEventListener('click', () => {
+      startNewClassicGame(AppState.homeDifficulty);
+    });
+    document.getElementById('btn-settings-back-home').addEventListener('click', () => navigateTo('home'));
 
     document.querySelectorAll('.nav-pill, .mob-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => navigateTo(btn.getAttribute('data-view')));

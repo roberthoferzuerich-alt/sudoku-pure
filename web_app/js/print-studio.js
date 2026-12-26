@@ -17,8 +17,18 @@
     'letter-portrait': { css: 'letter portrait', margin: '12mm', label: 'US Letter',     landscape: false, maxBoardPx: 520 },
   };
 
-  function getCellBorderClasses(cell, subgrids) {
+  function getCellBorderClasses(cell, subgrids, game) {
     const classes = [];
+    if (game && game.mode === 'classic' && (game.size || 9) !== 9) {
+      const sz = game.size;
+      const br = game.boxR || 3;
+      const bc = game.boxC || 3;
+      if (cell.row === 0 || cell.row % br === 0) classes.push('pb-top');
+      if (cell.row === sz - 1 || cell.row % br === br - 1) classes.push('pb-bottom');
+      if (cell.col === 0 || cell.col % bc === 0) classes.push('pb-left');
+      if (cell.col === sz - 1 || cell.col % bc === bc - 1) classes.push('pb-right');
+      return classes.join(' ');
+    }
     for (const sgId of cell.subgrids) {
       const sg = subgrids[sgId];
       const lr = cell.row - sg.rowOffset;
@@ -48,26 +58,28 @@
         }
 
         const isOverlap = cell.subgrids.length > 1;
-        const borderCls = getCellBorderClasses(cell, game.subgrids);
-        let val = '';
+        const borderCls = getCellBorderClasses(cell, game.subgrids, game);
+        const gSize = game.mode === 'classic' ? (game.size || 9) : 9;
+        let rawVal = 0;
         let bold = false;
 
         if (showSolution) {
-          val = cell.actualValue || '';
+          rawVal = cell.actualValue || 0;
           bold = cell.isLocked;
         } else if (onlyGivens) {
           if (cell.isLocked) {
-            val = cell.actualValue;
+            rawVal = cell.actualValue;
             bold = true;
           }
         } else {
           if (cell.isLocked) {
-            val = cell.actualValue;
+            rawVal = cell.actualValue;
             bold = true;
           } else if (cell.userValue) {
-            val = cell.userValue;
+            rawVal = cell.userValue;
           }
         }
+        const val = rawVal ? global.SudokuEngine.valueToSymbol(rawVal, gSize) : '';
 
         const style = `width:${cellPx}px;height:${cellPx}px;font-size:${fontPx}px;font-weight:${bold ? 700 : 400};${!bold && val ? 'color:#1d4ed8;' : ''}`;
         html += `<td class="p-cell ${isOverlap ? 'p-overlap' : ''} ${borderCls}" style="${style}">${val}</td>`;
